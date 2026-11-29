@@ -11,7 +11,7 @@
 
 > **Disclaimer:** This is an independent community project and is not affiliated with or endorsed by Google. Always review audit findings before installing elevated or high-risk plugins.
 
-<img width="853" height="941" alt="image" src="https://github.com/user-attachments/assets/104c6fcf-9006-4cca-862e-b3325e9f994d" />
+<img width="1114" height="709" alt="image_e85ed53f11cf726c" src="https://github.com/user-attachments/assets/7cb3e8a7-40b7-45c4-8a48-6ef692d40800" />
 
 ---
 

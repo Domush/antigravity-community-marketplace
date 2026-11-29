@@ -7,18 +7,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Antigravity App Compatible](https://img.shields.io/badge/Antigravity%20App-Native%20Plugin-6366f1.svg)]()
 
-🌐 **Preview on the Web:** Want to explore the catalog before installing? **[Browse the Community Plugin Marketplace online &rarr;](https://domush.github.io/antigravity-plugin-registry/)** to search plugins, inspect security audit summaries, and discover what’s available right in your browser.
+🌐 **Web Preview:** Explore the catalog before installing: **[Browse the Community Plugin Marketplace online &rarr;](https://domush.github.io/antigravity-plugin-registry/)** to search over 300 plugins, inspect security audit summaries, and discover what’s available right in your browser.
 
 > **Disclaimer:** This is an independent community project and is not affiliated with or endorsed by Google. Always review audit findings before installing elevated or high-risk plugins.
 
 <img width="1114" height="709" alt="image_e85ed53f11cf726c" src="https://github.com/user-attachments/assets/7cb3e8a7-40b7-45c4-8a48-6ef692d40800" />
-
----
-
-## Requirements
-
-* **Antigravity App:** v2.34.0 or newer (required for MCP App sidebar UIs)
-* **Node.js:** v22 or newer available on `PATH`
 
 ---
 
@@ -57,7 +50,7 @@ npx antigravity-community-marketplace uninstall --workspace
 
 ## Opening the Marketplace
 
-Click **Community Plugins** under **Plugins** in the Antigravity App left sidebar (or open it in the side panel via the `open_marketplace` tool). You can also browse the catalog in any browser at `https://domush.github.io/antigravity-plugin-registry/`.
+Click **Community Plugins** under **Plugins** in the Antigravity App left sidebar (or open it in the side panel via the `open_marketplace` tool). 
 
 ---
 
@@ -88,6 +81,13 @@ Every plugin in the registry is scanned by an automated, open-source GitHub Acti
 * **Permission Escalation Diffs:** On updates, the drawer compares your installed version's capabilities against the new version and highlights newly added permissions (such as a new `Shell Lifecycle Hook` or `Unpinned Remote Package`) in red.
 * **OS & Runtime Pre-Flight:** Before installing, the client checks your local `PATH` for required MCP/hook runtimes (`node`, `python3`, `uvx`, `docker`, `pwsh`) and warns if a shell hook uses POSIX-only syntax on Windows or Windows-only syntax on macOS/Linux.
 * **Live Collision Detection:** Warns if a plugin registers a `/slash` command, namespaced MCP server, or custom agent that conflicts with an active local plugin.
+
+---
+
+## Requirements
+
+* **Antigravity App:** v2.34.0 or newer (required for MCP App sidebar UIs)
+* **Node.js:** v22 or newer available on `PATH`
 
 ---
 

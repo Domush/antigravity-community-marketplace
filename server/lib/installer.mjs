@@ -212,6 +212,7 @@ export async function installPlugin({
   replaceSlug = null,
   replaceEnabled = true,
   pendingStageRoot = null,
+  forcePendingRestart = false,
   fsOps = fs,
   moveDirFn = moveDirAtomic,
 }) {
@@ -259,6 +260,21 @@ export async function installPlugin({
       stageDir,
       pluginEntry.release.contentTreeSha256
     );
+
+    if (forcePendingRestart) {
+      return stagePendingUpdate({
+        pluginEntry,
+        slug,
+        scope,
+        workspaceRoot,
+        stageDir,
+        pendingStageRoot,
+        finalDir,
+        legacyDir,
+        replaceSlug,
+        fsOps,
+      });
+    }
 
     if (legacyDir && (await fsOps.access(legacyDir).then(() => true).catch(() => false))) {
       legacyBackupDir = `${legacyDir}.migrate.${Date.now()}.bak`;

@@ -10,6 +10,8 @@ import {
   DEFAULT_TRUSTED_PUBLIC_KEYS,
   RegistryCatalog,
 } from "./catalog.mjs";
+import { isSelfMarketplacePlugin } from "./self-filter.mjs";
+import { compareSemver, parseSemver } from "./semver.mjs";
 import { PluginStore } from "./store.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -73,11 +75,57 @@ export const TOOL_SCHEMAS = {
     id: z.string().optional(),
     scope: z.enum(["global", "project"]).optional(),
   },
+  mp_self_update: {
+    workspaceRoot: z.string().optional(),
+  },
 };
 
 export const STRICT_TOOL_VALIDATORS = Object.fromEntries(
   Object.entries(TOOL_SCHEMAS).map(([name, shape]) => [name, z.object(shape).strict()])
 );
+
+export function summarizeStatus(index, denylist, installed) {
+  const visiblePlugins = (index.plugins || []).filter((p) => !isSelfMarketplacePlugin(p));
+  const pluginById = new Map(visiblePlugins.map((p) => [p.id.toLowerCase(), p]));
+  const blockedRepos = new Set((denylist.blockedRepos || []).map((b) => b.id.toLowerCase()));
+  const blockedShas = new Set(
+    (denylist.blockedShas || []).map((b) => `${b.id.toLowerCase()}@${b.sha.toLowerCase()}`)
+  );
+
+  let updates = 0;
+  let revoked = 0;
+
+  for (const inst of installed) {
+    if (isSelfMarketplacePlugin(inst)) continue;
+    const idKey = (inst.id || "").toLowerCase();
+    if (blockedRepos.has(idKey) || (inst.sha && blockedShas.has(`${idKey}@${inst.sha.toLowerCase()}`))) {
+      revoked += 1;
+    }
+    const latest = pluginById.get(idKey);
+    if (latest) {
+      const installedVersion = typeof inst.version === "string" ? inst.version.trim() : "";
+      const registryVersion = typeof latest.version === "string" ? latest.version.trim() : "";
+      const cmp = compareSemver(installedVersion, registryVersion);
+      const isAhead = cmp !== null && cmp > 0;
+      const isBehind = cmp !== null && cmp < 0;
+      const isOutdatedManaged =
+        !inst.manual && inst.sha && latest.release?.sha && inst.sha !== latest.release.sha && !isAhead;
+      const isAdoptableOrigin =
+        inst.matchTier === "repo_origin" &&
+        (isBehind || (parseSemver(installedVersion) === null && Boolean(registryVersion)));
+      if (isOutdatedManaged || isAdoptableOrigin) {
+        updates += 1;
+      }
+    }
+  }
+
+  return {
+    total: visiblePlugins.length,
+    installed: installed.filter((inst) => !isSelfMarketplacePlugin(inst)).length,
+    updates,
+    revoked,
+  };
+}
 
 export async function loadClientVersion(manifestPath = CLIENT_MANIFEST_PATH) {
   let raw;

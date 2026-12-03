@@ -11,6 +11,7 @@ import { runPreflightChecks } from "./preflight.mjs";
 import { fetchReleaseNotesSince } from "./release-notes.mjs";
 import { detectLiveCollisions, scanInstalledPlugins } from "./scanner-local.mjs";
 import { filterSelfFromCatalogIndex, isSelfMarketplacePlugin } from "./self-filter.mjs";
+import { inspectSelfInstall, stageSelfUpdate } from "./self-update.mjs";
 import { compareSemver, parseSemver } from "./semver.mjs";
 import {
   CLIENT_MANIFEST_PATH,
@@ -23,6 +24,7 @@ import {
   resolveDataDir,
   ROOT_DIR,
   STRICT_TOOL_VALIDATORS,
+  summarizeStatus,
   TOOL_SCHEMAS,
   ToolValidationError,
 } from "./service-config.mjs";
@@ -37,52 +39,10 @@ export {
   parseServerArgs,
   resolveDataDir,
   ROOT_DIR,
+  summarizeStatus,
   TOOL_SCHEMAS,
   ToolValidationError,
 };
-
-export function summarizeStatus(index, denylist, installed) {
-  const visiblePlugins = (index.plugins || []).filter((p) => !isSelfMarketplacePlugin(p));
-  const pluginById = new Map(visiblePlugins.map((p) => [p.id.toLowerCase(), p]));
-  const blockedRepos = new Set((denylist.blockedRepos || []).map((b) => b.id.toLowerCase()));
-  const blockedShas = new Set(
-    (denylist.blockedShas || []).map((b) => `${b.id.toLowerCase()}@${b.sha.toLowerCase()}`)
-  );
-
-  let updates = 0;
-  let revoked = 0;
-
-  for (const inst of installed) {
-    if (isSelfMarketplacePlugin(inst)) continue;
-    const idKey = (inst.id || "").toLowerCase();
-    if (blockedRepos.has(idKey) || (inst.sha && blockedShas.has(`${idKey}@${inst.sha.toLowerCase()}`))) {
-      revoked += 1;
-    }
-    const latest = pluginById.get(idKey);
-    if (latest) {
-      const installedVersion = typeof inst.version === "string" ? inst.version.trim() : "";
-      const registryVersion = typeof latest.version === "string" ? latest.version.trim() : "";
-      const cmp = compareSemver(installedVersion, registryVersion);
-      const isAhead = cmp !== null && cmp > 0;
-      const isBehind = cmp !== null && cmp < 0;
-      const isOutdatedManaged =
-        !inst.manual && inst.sha && latest.release?.sha && inst.sha !== latest.release.sha && !isAhead;
-      const isAdoptableOrigin =
-        inst.matchTier === "repo_origin" &&
-        (isBehind || (parseSemver(installedVersion) === null && Boolean(registryVersion)));
-      if (isOutdatedManaged || isAdoptableOrigin) {
-        updates += 1;
-      }
-    }
-  }
-
-  return {
-    total: visiblePlugins.length,
-    installed: installed.filter((inst) => !isSelfMarketplacePlugin(inst)).length,
-    updates,
-    revoked,
-  };
-}
 
 function formatZodIssues(issues) {
   return issues
@@ -97,6 +57,7 @@ export function createMarketplaceService({
   catalog,
   store,
   clientVersion,
+  selfRootDir = ROOT_DIR,
   resolveWorkspaceRoots = async () => [],
   spawnPendingWatcher = spawnShutdownSwapWorker,
 }) {
@@ -148,11 +109,19 @@ export function createMarketplaceService({
 
     const index = filterSelfFromCatalogIndex(rawIndex);
     const activeRoot = workspaceRoot || resolvedRoots[0];
-    const installed = await scanInstalledPlugins({
-      store,
-      workspaceRoot: activeRoot,
-      catalogPlugins: index.plugins || [],
-    });
+    const [installed, selfUpdate] = await Promise.all([
+      scanInstalledPlugins({
+        store,
+        workspaceRoot: activeRoot,
+        catalogPlugins: index.plugins || [],
+      }),
+      inspectSelfInstall({
+        rawIndex,
+        selfRootDir,
+        activeRoot,
+        getPluginsDirFn: getPluginsDir,
+      }),
+    ]);
 
     return {
       text: `Loaded ${index.plugins?.length || 0} plugins.`,
@@ -164,6 +133,7 @@ export function createMarketplaceService({
         pendingUpdates,
         workspaceRoots: resolvedRoots,
         clientVersion,
+        selfUpdate,
         platform: process.platform,
       },
     };
@@ -320,6 +290,9 @@ export function createMarketplaceService({
   }
 
   async function togglePlugin({ slug, scope, enabled, workspaceRoot }) {
+    if (isSelfMarketplacePlugin({ slug })) {
+      throw new Error("Cannot disable or toggle the marketplace plugin itself.");
+    }
     const moved = await setPluginEnabled({ slug, scope, workspaceRoot, enabled });
     await store.updateInstallEnabled({
       slug,
@@ -335,6 +308,9 @@ export function createMarketplaceService({
   }
 
   async function uninstallPlugin({ slug, scope, enabled = true, workspaceRoot }) {
+    if (isSelfMarketplacePlugin({ slug })) {
+      throw new Error("Cannot uninstall the marketplace plugin from inside itself.");
+    }
     const pluginsRoot = getPluginsDir(scope, workspaceRoot, { enabled });
     const expectedInstallPath = path.join(pluginsRoot, slug);
     const res = await uninstallPluginArtifact({ slug, scope, workspaceRoot, enabled });
@@ -416,6 +392,35 @@ export function createMarketplaceService({
     };
   }
 
+  async function selfUpdate({ workspaceRoot, workspaceRoots } = {}) {
+    const [rawIndex, denylist, resolvedRoots] = await Promise.all([
+      catalog.getIndex({ force: false }),
+      catalog.getDenylist({ force: true }),
+      resolveRoots(workspaceRoots),
+    ]);
+    const activeRoot = workspaceRoot || resolvedRoots[0];
+    const record = await stageSelfUpdate({
+      rawIndex,
+      denylist,
+      selfRootDir,
+      activeRoot,
+      pendingStageRoot: path.join(store.dataDir, "pending-stages"),
+      getPluginsDirFn: getPluginsDir,
+      installPluginFn: installPluginArtifact,
+    });
+
+    await store.upsertPendingUpdate(record.pendingUpdate);
+    spawnPendingWatcher({ dataDir: store.dataDir, watchPid: process.pid });
+    return {
+      text: `Staged marketplace self-update ${record.pendingUpdate.id}@${record.pendingUpdate.version} (${record.pendingUpdate.scope}). Restart Antigravity App to complete update.`,
+      structuredContent: {
+        pendingUpdate: record.pendingUpdate,
+        pendingRestart: true,
+        requiresReload: true,
+      },
+    };
+  }
+
   async function executeTool(name, rawArgs = {}, { workspaceRoots } = {}) {
     if (typeof name !== "string" || !name.trim() || !STRICT_TOOL_VALIDATORS[name]) {
       throw new ToolValidationError(`Unknown marketplace tool: ${String(name)}`);
@@ -449,6 +454,8 @@ export function createMarketplaceService({
         return applyPending();
       case "mp_cancel_pending_updates":
         return cancelPending(args);
+      case "mp_self_update":
+        return selfUpdate({ ...args, workspaceRoots });
       default:
         throw new ToolValidationError(`Unknown marketplace tool: ${name}`);
     }
@@ -465,6 +472,7 @@ export function createMarketplaceService({
     updatePrefs,
     applyPending,
     cancelPending,
+    selfUpdate,
     executeTool,
   };
 }

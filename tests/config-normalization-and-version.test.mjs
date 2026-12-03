@@ -96,9 +96,9 @@ describe("unified --data-dir & sidecar/config normalization", () => {
   });
 });
 
-describe("release version 1.0.8 consistency", () => {
-  it("matches version 1.0.8 across package.json, plugin.json, package-lock.json, and CHANGELOG.md", async () => {
-    const expectedVersion = "1.0.8";
+describe("release version 1.0.9 consistency", () => {
+  it("matches version 1.0.9 across package.json, plugin.json, package-lock.json, and CHANGELOG.md", async () => {
+    const expectedVersion = "1.0.9";
     const [pkg, plugin, lock, changelog] = await Promise.all([
       readJson("package.json"),
       readJson("plugin.json"),
@@ -112,9 +112,9 @@ describe("release version 1.0.8 consistency", () => {
     assert.equal(lock.packages?.[""]?.version, expectedVersion);
 
     const match = changelog.match(
-      /^## \[1\.0\.8\][^\r\n]*\r?\n([\s\S]*?)(?=\r?\n## \[|(?![\s\S]))/m
+      /^## \[1\.0\.9\][^\r\n]*\r?\n([\s\S]*?)(?=\r?\n## \[|(?![\s\S]))/m
     );
-    assert.ok(match, "Expected ## [1.0.8] heading in CHANGELOG.md");
-    assert.ok(match[1].trim().length > 0, "Expected non-empty release notes under ## [1.0.8]");
+    assert.ok(match, "Expected ## [1.0.9] heading in CHANGELOG.md");
+    assert.ok(match[1].trim().length > 0, "Expected non-empty release notes under ## [1.0.9]");
   });
 });

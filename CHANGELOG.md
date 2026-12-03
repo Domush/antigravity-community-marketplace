@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-community-marketplace` will be documented in this file.
 
+## [1.0.9] - 2026-12-02
+
+### Added
+- **In-App Marketplace Self-Update:** Added one-click **Update Now** support in the marketplace update banner to download, verify, and stage updates for Community Plugins itself—completing automatically when you restart the Antigravity App while keeping the marketplace hidden from regular plugin listings and warning when replacing git or symlinked installations.
+
 ## [1.0.8] - 2026-11-28
 
 ### Improved

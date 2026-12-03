@@ -44,6 +44,7 @@ const {
   executeInstall,
   executeUninstall,
   executeToggleEnabled,
+  executeSelfUpdate,
   openDrawer,
   closeDrawer,
 } = createMarketplaceActions(callServerTool);
@@ -163,6 +164,8 @@ function bindEvents() {
           if (state.drawer.open) renderDrawer();
         })
         .catch((err) => { state.errorMessage = `Cancel failed: ${err.message}`; render(); });
+    } else if (btn.hasAttribute("data-self-update")) {
+      executeSelfUpdate();
     } else if (btn.hasAttribute("data-dismiss-self-update")) {
       state.dismissedSelfUpdate = true;
       render();

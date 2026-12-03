@@ -135,4 +135,21 @@ export function registerMutatingTools(server, { service }) {
       }
     }
   );
+
+  server.registerTool(
+    "mp_self_update",
+    {
+      title: "Stage Marketplace Self-Update",
+      description: "Downloads and stages a verified update for the marketplace plugin itself to apply on restart.",
+      inputSchema: TOOL_SCHEMAS.mp_self_update,
+      _meta: { ui: { visibility: ["app"] } },
+    },
+    async (args) => {
+      try {
+        return toToolResponse(await service.selfUpdate(args));
+      } catch (err) {
+        return toolError(`Self-update failed: ${err.message}`);
+      }
+    }
+  );
 }

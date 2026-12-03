@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -311,9 +312,11 @@ export function spawnShutdownSwapWorker({
   }
 
   const logFd = openRotatedWorkerLogFd(resolvedDataDir);
+  const safeCwd = fsSync.existsSync(resolvedDataDir) ? resolvedDataDir : os.tmpdir();
   let child;
   try {
     child = spawnFn(resolvedExecPath, args, {
+      cwd: safeCwd,
       detached: true,
       stdio: logFd !== null ? ["ignore", logFd, logFd] : "ignore",
       windowsHide: true,

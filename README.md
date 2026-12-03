@@ -95,7 +95,7 @@ Every plugin in the registry is scanned by an automated, open-source GitHub Acti
 
 * **Installed or toggled plugin doesn't appear yet (or shows Pending Restart):** Antigravity loads MCP servers and lifecycle hooks on startup. If an active plugin's files are currently in use during an update, the verified update is staged automatically and finishes cleanly as soon as you close or restart the Antigravity App.
 * **"Select an active project path" on Project install:** When opened from the global sidebar, Antigravity may not attach a workspace root automatically. Click **Edit** in the top-right **Project** pill to enter your project's absolute path.
-* **"Untrusted signing keyId" or "Marketplace Update Available" (Red Banner):** The registry rotated its signing key or bumped the minimum supported schema. Update `agy-community-marketplace` to the latest release.
+* **"Untrusted signing keyId" or "Marketplace Update Available" (Red Banner):** The registry rotated its signing key or bumped the minimum supported schema. Click **Update Now** in the banner (and restart the Antigravity App) or download the latest release to update `agy-community-marketplace`.
 * **"Integrity mismatch" on install:** The downloaded archive did not match the audited `contentTreeSha256`. Your existing installation is left untouched; click **Check Updates** and retry, or report the plugin if the error persists.
 * **Missing runtime warning in Pre-Flight:** Install the flagged binary (e.g., `uv` or `python3`), ensure it is on your system `PATH`, and restart the Antigravity App so the local MCP server picks up the updated environment.
 

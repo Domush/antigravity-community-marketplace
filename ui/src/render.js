@@ -77,16 +77,30 @@ export function renderAlerts() {
 
   const selfUpdate = getSelfUpdateInfo();
   if (selfUpdate && (!state.dismissedSelfUpdate || selfUpdate.unsupported)) {
+    const installKind =
+      selfUpdate.isGitRepo && selfUpdate.isSymlink
+        ? "symlinked git repository"
+        : selfUpdate.isGitRepo
+          ? "git repository"
+          : selfUpdate.isSymlink
+            ? "symlink"
+            : null;
+    const devWarning =
+      selfUpdate.canSelfUpdate && installKind
+        ? `<div class="mp-alert-warning-note"><strong>Warning:</strong> Marketplace is currently installed as a ${esc(installKind)}. Updating will replace it with the downloaded release package.</div>`
+        : "";
+    const primaryAction = selfUpdate.canSelfUpdate
+      ? `<button type="button" class="mp-btn mp-btn-primary" data-self-update ${state.selfUpdateBusy ? "disabled" : ""}>${state.selfUpdateBusy ? "Staging Update..." : "Update Now"}</button>`
+      : `<button type="button" class="mp-btn mp-btn-primary" data-open-url="${esc(selfUpdate.releaseUrl)}">Get Update &nearr;</button>`;
     parts.push(`
       <div class="mp-alert ${selfUpdate.unsupported ? "mp-alert-danger" : "mp-alert-info"}">
         <div>
           <strong>Marketplace Update Available (v${esc(state.clientVersion)} &rarr; v${esc(selfUpdate.latestVersion)}):</strong>
           ${esc(selfUpdate.notes || "A newer version of Community Plugin Marketplace is available.")}
+          ${devWarning}
         </div>
         <div class="mp-alert-actions">
-          <button type="button" class="mp-btn mp-btn-primary" data-open-url="${esc(selfUpdate.releaseUrl)}">
-            Get Update &nearr;
-          </button>
+          ${primaryAction}
           ${
             selfUpdate.unsupported
               ? ""

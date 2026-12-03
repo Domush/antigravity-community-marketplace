@@ -31,6 +31,7 @@ export function createMarketplaceActions(callServerTool) {
       state.pendingUpdates = data.pendingUpdates || [];
       state.workspaceRoots = data.workspaceRoots || [];
       if (data.clientVersion) state.clientVersion = data.clientVersion;
+      state.selfUpdate = data.selfUpdate || null;
       if (data.platform) state.platform = data.platform;
 
       if (!state.activeProjectRoot && state.workspaceRoots.length > 0) {
@@ -246,12 +247,39 @@ export function createMarketplaceActions(callServerTool) {
     }
   }
 
+  async function executeSelfUpdate() {
+    state.selfUpdateBusy = true;
+    state.errorMessage = "";
+    render();
+
+    try {
+      const res = await callServerTool("mp_self_update", {
+        workspaceRoot: state.activeProjectRoot || undefined,
+      });
+      if (res?.pendingRestart && res.pendingUpdate) {
+        const next = (state.pendingUpdates || []).filter(
+          (u) => !(u.id === res.pendingUpdate.id && u.scope === res.pendingUpdate.scope)
+        );
+        next.push(res.pendingUpdate);
+        state.pendingUpdates = next;
+      }
+      state.requiresReload = true;
+      await loadBootstrap(false);
+    } catch (err) {
+      state.errorMessage = `Marketplace update failed: ${err.message}`;
+    } finally {
+      state.selfUpdateBusy = false;
+      render();
+    }
+  }
+
   return {
     loadBootstrap,
     togglePref,
     executeInstall,
     executeUninstall,
     executeToggleEnabled,
+    executeSelfUpdate,
     openDrawer,
     closeDrawer,
   };

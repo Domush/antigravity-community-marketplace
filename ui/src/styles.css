@@ -126,6 +126,11 @@ select:focus-visible {
   flex-shrink: 0;
 }
 
+.mp-alert-warning-note {
+  margin-top: 4px;
+  color: var(--mp-elevated-fg);
+}
+
 /* Sticky Header */
 .mp-header {
   position: sticky;

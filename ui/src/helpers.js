@@ -29,7 +29,9 @@ export const state = {
   pendingUpdates: [], // [{ id, slug, scope, version, stagedAt }]
   workspaceRoots: [],
   activeProjectRoot: "",
-  clientVersion: "1.0.8",
+  clientVersion: "1.0.9",
+  selfUpdate: null,
+  selfUpdateBusy: false,
   platform: "",
   dismissedSelfUpdate: false,
   requiresReload: false,
@@ -126,14 +128,24 @@ export { compareSemver, parseSemver };
 
 export function getSelfUpdateInfo() {
   const mc = state.catalog?.marketplaceClient;
-  if (!mc?.latestVersion || !state.clientVersion) return null;
-  const latestCmp = compareSemver(mc.latestVersion, state.clientVersion);
+  const su = state.selfUpdate || null;
+  const latestVersion = mc?.latestVersion || su?.latestVersion;
+  if (!latestVersion || !state.clientVersion) return null;
+  const latestCmp = compareSemver(latestVersion, state.clientVersion);
   if (latestCmp === null || latestCmp <= 0) return null;
-  const minCmp = mc.minSupportedVersion
+  const alreadyStaged = (state.pendingUpdates || []).some((p) => isSelfMarketplacePlugin(p));
+  if (alreadyStaged) return null;
+  const minCmp = mc?.minSupportedVersion
     ? compareSemver(state.clientVersion, mc.minSupportedVersion)
     : null;
   const unsupported = minCmp !== null && minCmp < 0;
-  return { ...mc, unsupported };
+  return {
+    ...(mc || {}),
+    ...(su || {}),
+    latestVersion,
+    releaseUrl: mc?.releaseUrl || su?.releaseUrl || "",
+    unsupported,
+  };
 }
 
 export function getInstallsFor(pluginId) {

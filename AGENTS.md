@@ -19,9 +19,7 @@ All plans, reviews, and final implementation summaries **must** be saved as Mark
 
 ## Mandatory Logs & Test Outputs (`Logs/`)
 
-All command logs, Unity Editor/batchmode logs, and test result reports (such as NUnit or Unity Test Runner `.xml` / `.log` files) **must** be written to the `Logs/` directory at the repository root (e.g., `Logs/test-results.xml`, `Logs/unity-test.log`).
-
-- Do **not** write test result files or log dumps to the repository root, `Assets/`, or `Packages/`.
+All command logs, test result reports (such as `.xml` / `.log` files) **must** be written to the `Logs/` directory at the repository root (e.g., `Logs/test-results.xml`).
 
 ## Documentation updates
 

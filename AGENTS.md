@@ -31,3 +31,8 @@ Whenever making code changes that alter existing behavior or add/change/remove f
 - **END-USER FRIENDLY:** All README, CHANGELOG, and store descriptions must target end users and be general in nature. NEVER add ultra-specific details such as method names or variables or overly-technical terms.
 - **SALES APPROPRIATE:** Frame all changes as positive improvements. Never list ongoing issues or errors or problems, the goal is to sell this package, not scare people away with red flags.
 - **TARGETED CHANGES:** When making changes to documents, limit updates to what is directly related. NEVER make large-scale changes or modify existing wording to unrelated sections unless explicitly directed by the user.
+
+## Release & Tagging Protocol
+
+- **NEVER FORCE-PUSH OR REUSE AN EXISTING TAG:** Pushing a `v*` tag triggers automated npm publishing and GitHub Release creation. Because published npm versions are immutable, NEVER move or force-push an existing tag (`git tag -f` / `git push -f`) after adding or rebasing commits—always bump to a new version instead.
+- **PUSH BRANCH BEFORE TAGGING:** Always `git push origin main` and confirm it succeeds before creating and pushing a `v*` tag (`git push origin vX.Y.Z`). Never use `--follow-tags` when `main` has not yet been pushed cleanly.

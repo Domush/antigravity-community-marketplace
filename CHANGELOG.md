@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-community-marketplace` will be documented in this file.
 
+## [1.0.10] - 2026-12-02
+
+### Improved
+- **Updated Documentation & Package Overview:** Refreshed the README and npm package overview with clearer installation guidance, updated visuals, and current plugin catalog details alongside the latest in-app self-update support.
+
 ## [1.0.9] - 2026-12-02
 
 ### Added

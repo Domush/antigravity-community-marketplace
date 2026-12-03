@@ -29,7 +29,7 @@ export const state = {
   pendingUpdates: [], // [{ id, slug, scope, version, stagedAt }]
   workspaceRoots: [],
   activeProjectRoot: "",
-  clientVersion: "1.0.9",
+  clientVersion: "1.0.10",
   selfUpdate: null,
   selfUpdateBusy: false,
   platform: "",

@@ -157,7 +157,6 @@ export function buildAuditBlocks({
         <ul class="mp-diff-list">
           ${diff.added.map((c) => `<li class="mp-diff-added" title="${esc(capDescription(c))}">+ ${esc(capLabel(c))} (${esc(c)})</li>`).join("")}
           ${diff.removed.map((c) => `<li class="mp-diff-removed" title="${esc(capDescription(c))}">- ${esc(capLabel(c))} (${esc(c)})</li>`).join("")}
-          ${diff.unchanged.map((c) => `<li class="mp-muted" title="${esc(capDescription(c))}">  ${esc(capLabel(c))}</li>`).join("")}
           ${
             diff.added.length === 0 && diff.removed.length === 0
               ? `<li class="mp-muted">No capability changes since installed version.</li>`

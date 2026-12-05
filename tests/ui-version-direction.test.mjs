@@ -325,6 +325,67 @@ describe("Drawer update review, tab ordering, and install-aware footer", () => {
     assert.equal(html.includes("Adopt Manual Plugin"), false);
   });
 
+  it("renders only added and removed permissions in Permission Diff, omitting unchanged capabilities", () => {
+    const summary = makePlugin({ version: "2.0.2", release: { sha: "reg-sha-202", ref: "v2.0.2" } });
+    const targetInstall = makeInstall({
+      version: "2.0.1",
+      matchTier: "managed",
+      capabilities: ["accesses_gemini_dir", "mcp_local_exec"],
+    });
+    const targetCaps = ["accesses_gemini_dir", "fs_write_workspace"];
+    const diff = computePermissionDiff(targetInstall.capabilities, targetCaps);
+
+    const html = buildAuditBlocks({
+      summary,
+      detail: { latestReleaseNotes: "## What changed\n- Updated permissions" },
+      collisions: [],
+      preflight: null,
+      findings: [],
+      targetCaps,
+      targetInstall,
+      diff,
+      pending: { type: "update", scope: "global", replaceSlug: "context-mode", replaceEnabled: true },
+      isAhead: false,
+      isUpdate: true,
+    });
+
+    assert.equal(html.includes("Permission Diff: v2.0.1 &rarr; v2.0.2"), true);
+    assert.equal(html.includes("+ Writes Workspace Files (fs_write_workspace)"), true);
+    assert.equal(html.includes("- Local Executable (stdio MCP) (mcp_local_exec)"), true);
+    assert.equal(html.includes("Reads ~/.gemini Data"), false);
+    assert.equal(html.includes("No capability changes since installed version."), false);
+  });
+
+  it("omits unchanged permissions when there are no capability changes in Permission Diff", () => {
+    const summary = makePlugin({ version: "2.0.2", release: { sha: "reg-sha-202", ref: "v2.0.2" } });
+    const targetInstall = makeInstall({
+      version: "2.0.1",
+      matchTier: "managed",
+      capabilities: ["accesses_gemini_dir", "mcp_local_exec"],
+    });
+    const targetCaps = ["accesses_gemini_dir", "mcp_local_exec"];
+    const diff = computePermissionDiff(targetInstall.capabilities, targetCaps);
+
+    const html = buildAuditBlocks({
+      summary,
+      detail: { latestReleaseNotes: "## What changed\n- Bugfix" },
+      collisions: [],
+      preflight: null,
+      findings: [],
+      targetCaps,
+      targetInstall,
+      diff,
+      pending: { type: "update", scope: "global", replaceSlug: "context-mode", replaceEnabled: true },
+      isAhead: false,
+      isUpdate: true,
+    });
+
+    assert.equal(html.includes("Permission Diff: v2.0.1 &rarr; v2.0.2"), true);
+    assert.equal(html.includes("No capability changes since installed version."), true);
+    assert.equal(html.includes("Reads ~/.gemini Data"), false);
+    assert.equal(html.includes("Local Executable (stdio MCP)"), false);
+  });
+
   it("shows Confirm Update in Details footer, locks out duplicate staged updates, and hides Install (project) when globally installed", () => {
     const summary = makePlugin({ version: "2.0.1", release: { sha: "reg-sha-201" } });
     const globalOutdated = makeInstall({ scope: "global", version: "2.0.0", matchTier: "repo_origin" });

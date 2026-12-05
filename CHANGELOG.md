@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-community-marketplace` will be documented in this file.
 
+## [1.0.11] - 2026-12-05
+
+### Improved
+- **Focused Permission Diffs on Updates:** Streamlined the update review drawer so Permission Diffs display only newly added or removed capabilities—or a clear confirmation when no permissions have changed—making updates faster and easier to review.
+
 ## [1.0.10] - 2026-12-02
 
 ### Improved

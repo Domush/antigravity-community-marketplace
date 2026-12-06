@@ -63,7 +63,7 @@ function readInitialWorkspaceUrisWithTimeout() {
 }
 
 export function createHostBridge({
-  clientVersion = "1.0.12",
+  clientVersion = "1.0.13",
   onToolResult,
   onWorkspaceChange,
 } = {}) {

@@ -64,6 +64,7 @@ export async function hasRuntimeDependencies(pluginDir, { fsOps = fs } = {}) {
 export function resolveNpmCliScript({
   execPath = process.execPath,
   env = process.env,
+  platform = process.platform,
   existsSyncFn = fsSync.existsSync,
 } = {}) {
   const execNpm = typeof env?.npm_execpath === "string" ? env.npm_execpath.trim() : "";
@@ -73,10 +74,11 @@ export function resolveNpmCliScript({
   if (typeof execPath !== "string" || !execPath.trim()) {
     return null;
   }
-  const nodeBinDir = path.dirname(execPath);
+  const pathApi = platform === "win32" ? path.win32 : path.posix;
+  const nodeBinDir = pathApi.dirname(execPath);
   const candidates = [
-    path.join(nodeBinDir, "node_modules", "npm", "bin", "npm-cli.js"),
-    path.resolve(nodeBinDir, "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
+    pathApi.join(nodeBinDir, "node_modules", "npm", "bin", "npm-cli.js"),
+    pathApi.resolve(nodeBinDir, "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
   ];
   return candidates.find((candidate) => existsSyncFn(candidate)) || null;
 }
@@ -96,7 +98,7 @@ export function resolveNpmInvocation({
     platform === "win32"
       ? resolveWindowsNodeExecutable({ execPath, env, existsSyncFn, statSyncFn })
       : execPath;
-  const npmCli = resolveNpmCliScript({ execPath: resolvedNode, env, existsSyncFn });
+  const npmCli = resolveNpmCliScript({ execPath: resolvedNode, env, platform, existsSyncFn });
 
   if (npmCli && resolvedNode) {
     const needsElectronAsNode = !isNodeExecutablePath(resolvedNode);

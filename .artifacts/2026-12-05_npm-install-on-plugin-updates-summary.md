@@ -18,11 +18,11 @@ Fixed in-app plugin installations, queued/locked updates, and marketplace self-u
 - `server/lib/pending-updates.mjs`: Integrated `prepareStageWithDeps` and `cleanupStageDeps` into `applySinglePendingUpdate` and `applyPendingUpdates` after `contentTreeSha256` and denylist checks, preserving prepared `.deps` across `still_locked` retries.
 - `server/lib/pending-diagnostics.mjs`: Extended `cleanupOrphanedArtifacts` to protect active `.deps`/`.deps.tmp` folders and prune stale orphaned ones.
 - `server/lib/service.mjs`: Updated `cancelPending` to clean up sibling `.deps`/`.deps.tmp` directories alongside `stageDir`.
-- `CHANGELOG.md` & `README.md`: Documented `1.0.12` release notes and automatic runtime dependency setup.
-- `package.json`, `package-lock.json`, `plugin.json`, `ui/src/bridge.js`, `ui/src/helpers.js`, `ui/dist/marketplace.html`, `tests/config-normalization-and-version.test.mjs`: Bumped release version to `1.0.12` and rebuilt the UI bundle.
+- `CHANGELOG.md` & `README.md`: Documented `1.0.13` release notes and automatic runtime dependency setup.
+- `package.json`, `package-lock.json`, `plugin.json`, `ui/src/bridge.js`, `ui/src/helpers.js`, `ui/dist/marketplace.html`, `tests/config-normalization-and-version.test.mjs`: Bumped release version to `1.0.13` (superseding `v1.0.12` after fixing cross-platform `path.win32`/`path.posix` resolution in `resolveNpmCliScript` for Linux CI) and rebuilt the UI bundle.
 
 ## Verification
-- `npm run build:ui` (`Logs/build-ui-v1.0.12.log`): Built `ui/dist/marketplace.html` cleanly for `1.0.12`.
-- `npm test` (`Logs/test-results-v1.0.12.log`): 139 tests across 37 suites passed (0 failed, 0 skipped).
+- `npm run build:ui` (`Logs/build-ui-v1.0.13.log`): Built `ui/dist/marketplace.html` cleanly for `1.0.13`.
+- `npm test` (`Logs/test-results-v1.0.13.log`): 139 tests across 37 suites passed (0 failed, 0 skipped).
 - `audit-gate.js` (`Logs/audit-gate-npm-deps.log`): Passed with 0 violations across all 7 source/test files.
 - Local plugin repair (`Logs/repair-local-install.log`): Installed 110 production packages into `C:\Users\domus\.gemini\config\plugins\domush--agy-community-marketplace` and verified `sidecars/marketplace/server.mjs` and `server/lib/service.mjs` import cleanly.

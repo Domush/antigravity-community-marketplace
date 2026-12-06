@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -6,6 +5,7 @@ import {
   stripTrailingSeparators,
   syncPluginDirectory,
 } from "./cli-sync.mjs";
+import { installRuntimeDependenciesSync } from "./npm-deps.mjs";
 
 export { removePluginEntry, syncPluginDirectory };
 
@@ -184,37 +184,6 @@ function validateInstallSourceBundle(rootDir) {
   const uiBundlePath = path.join(rootDir, ...UI_BUNDLE_REL_PARTS);
   if (!fs.existsSync(uiBundlePath) || !fs.statSync(uiBundlePath).isFile()) {
     throw new Error(`Missing required built UI bundle: ${uiBundlePath}`);
-  }
-}
-
-function resolveNpmCliScript(env) {
-  const execPath = typeof env.npm_execpath === "string" ? env.npm_execpath.trim() : "";
-  if (execPath && /\.(c|m)?js$/i.test(execPath) && fs.existsSync(execPath)) return execPath;
-  const nodeBinDir = path.dirname(process.execPath);
-  const candidates = [
-    path.join(nodeBinDir, "node_modules", "npm", "bin", "npm-cli.js"),
-    path.resolve(nodeBinDir, "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
-  ];
-  return candidates.find((candidate) => fs.existsSync(candidate)) || null;
-}
-
-function defaultInstallDependencies(targetDir, env) {
-  const npmArgs = ["install", "--omit=dev", "--no-audit", "--no-fund", "--ignore-scripts"];
-  const npmCli = resolveNpmCliScript(env);
-  const spawnOpts = { cwd: targetDir, stdio: "pipe", encoding: "utf8" };
-  const result = npmCli
-    ? spawnSync(process.execPath, [npmCli, ...npmArgs], spawnOpts)
-    : spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", npmArgs, {
-        ...spawnOpts,
-        shell: process.platform === "win32",
-      });
-
-  if (result.error) {
-    throw new Error(`Failed to invoke npm to install runtime dependencies: ${result.error.message}`);
-  }
-  if (result.status !== 0) {
-    const detail = (result.stderr || result.stdout || "").trim();
-    throw new Error(`npm dependency installation exited with status ${result.status}${detail ? `: ${detail}` : ""}`);
   }
 }
 
@@ -427,7 +396,7 @@ export function runCli({
 
     stdout(`📥 Installing runtime dependencies...`);
     if (installDepsFn) installDepsFn(targetDir);
-    else defaultInstallDependencies(targetDir, env);
+    else installRuntimeDependenciesSync(targetDir, { env });
 
     cleanupLegacyDir({ legacyDir, targetDir, rootDir, stdout, stderr });
 

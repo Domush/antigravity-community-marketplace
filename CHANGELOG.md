@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-community-marketplace` will be documented in this file.
 
+## [1.0.12] - 2026-12-05
+
+### Improved
+- **Automatic Runtime Dependency Setup:** Automatically installs required Node.js dependencies during plugin installations, updates, and marketplace self-updates—keeping dependencies intact across restarts with atomic rollbacks.
+
 ## [1.0.11] - 2026-12-05
 
 ### Improved

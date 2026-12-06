@@ -4,6 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { syncPluginDirectory } from "./cli-sync.mjs";
 import {
+  cleanupStageDeps,
+  installRuntimeDependencies,
+  prepareStageWithDeps,
+} from "./npm-deps.mjs";
+import {
   computeContentTreeSha256,
   extractVerifiedTarball,
   resolveInside,
@@ -166,6 +171,7 @@ async function relocateStageDir(stageDir, pendingStageRoot, fsOps) {
       await fsOps.rm(targetStage, { recursive: true, force: true }).catch(() => {});
       throw cpErr;
     }
+    await cleanupStageDeps(stageDir, { fsOps });
     await fsOps.rm(stageDir, { recursive: true, force: true }).catch(() => {});
   }
   return targetStage;
@@ -215,6 +221,7 @@ export async function installPlugin({
   forcePendingRestart = false,
   fsOps = fs,
   moveDirFn = moveDirAtomic,
+  installDepsFn = installRuntimeDependencies,
 }) {
   const idLower = pluginEntry.id.toLowerCase();
   const shaLower = pluginEntry.release.sha.toLowerCase();
@@ -299,10 +306,16 @@ export async function installPlugin({
       }
     }
 
+    const { sourceDir, preparedDir } = await prepareStageWithDeps(stageDir, {
+      fsOps,
+      installDepsFn,
+    });
+
     try {
-      await moveDirFn(stageDir, finalDir);
+      await moveDirFn(sourceDir, finalDir);
     } catch (err) {
       if (isBusyLockError(err)) {
+        await cleanupStageDeps(stageDir, { fsOps });
         if (legacyBackupDir && legacyDir) {
           await fsOps.rename(legacyBackupDir, legacyDir).catch(() => {});
         }
@@ -322,6 +335,11 @@ export async function installPlugin({
       throw err;
     }
 
+    if (preparedDir) {
+      await fsOps.rm(stageDir, { recursive: true, force: true }).catch(() => {});
+      await cleanupStageDeps(stageDir, { fsOps });
+    }
+
     // Clean up any stale disabled copy of the same plugin so it is not duplicated
     const staleDisabledDir = path.join(getPluginsDir(scope, workspaceRoot, { enabled: false }), slug);
     await fsOps.rm(staleDisabledDir, { recursive: true, force: true }).catch(() => {});
@@ -334,6 +352,7 @@ export async function installPlugin({
     if (legacyBackupDir && legacyDir) {
       await fsOps.rename(legacyBackupDir, legacyDir).catch(() => {});
     }
+    await cleanupStageDeps(stageDir, { fsOps });
     await fsOps.rm(stageDir, { recursive: true, force: true }).catch(() => {});
     throw err;
   }

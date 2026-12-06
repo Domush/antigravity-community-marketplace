@@ -103,9 +103,11 @@ export async function cleanupOrphanedArtifacts({
   const stageRoot = path.join(store.dataDir, "pending-stages");
   const stageEntries = await fsOps.readdir(stageRoot, { withFileTypes: true }).catch(() => []);
   for (const entry of stageEntries) {
-    if (!/^\..+\.install\.[a-f0-9]+\.tmp$/i.test(entry.name)) continue;
+    const match = entry.name.match(/^(\..+\.install\.[a-f0-9]+\.tmp)(?:\.deps(?:\.tmp)?)?$/i);
+    if (!match) continue;
     const candidate = path.join(stageRoot, entry.name);
-    if (activeStageDirs.has(path.resolve(candidate).toLowerCase())) continue;
+    const baseStagePath = path.join(stageRoot, match[1]);
+    if (activeStageDirs.has(path.resolve(baseStagePath).toLowerCase())) continue;
     const stat = await fsOps.stat(candidate).catch(() => null);
     if (!stat || now - stat.mtimeMs < orphanMaxAgeMs) continue;
     await fsOps.rm(candidate, { recursive: true, force: true }).catch(() => {});

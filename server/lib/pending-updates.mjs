@@ -11,6 +11,11 @@ import {
   moveDirAtomic,
 } from "./installer.mjs";
 import {
+  cleanupStageDeps,
+  installRuntimeDependencies,
+  prepareStageWithDeps,
+} from "./npm-deps.mjs";
+import {
   appendWorkerLog,
   cleanupOrphanedArtifacts,
   createWorkerLogger,
@@ -63,10 +68,17 @@ function isEntryDenied(entry, denylist) {
 
 async function applySinglePendingUpdate(
   entry,
-  { store, denylist = null, fsOps = fs, moveDirFn = moveDirAtomic }
+  {
+    store,
+    denylist = null,
+    fsOps = fs,
+    moveDirFn = moveDirAtomic,
+    installDepsFn = installRuntimeDependencies,
+  }
 ) {
   const stageExists = await fsOps.access(entry.stageDir).then(() => true).catch(() => false);
   if (!stageExists) {
+    await cleanupStageDeps(entry.stageDir, { fsOps });
     await store.removePendingUpdate({
       finalDir: entry.finalDir,
       slug: entry.slug,
@@ -77,6 +89,7 @@ async function applySinglePendingUpdate(
 
   const actualHash = await computeContentTreeSha256(entry.stageDir);
   if (actualHash !== entry.contentTreeSha256) {
+    await cleanupStageDeps(entry.stageDir, { fsOps });
     await fsOps.rm(entry.stageDir, { recursive: true, force: true }).catch(() => {});
     await store.removePendingUpdate({
       finalDir: entry.finalDir,
@@ -88,6 +101,7 @@ async function applySinglePendingUpdate(
 
   const deniedReason = isEntryDenied(entry, denylist);
   if (deniedReason) {
+    await cleanupStageDeps(entry.stageDir, { fsOps });
     await fsOps.rm(entry.stageDir, { recursive: true, force: true }).catch(() => {});
     await store.removePendingUpdate({
       finalDir: entry.finalDir,
@@ -114,8 +128,22 @@ async function applySinglePendingUpdate(
     }
   }
 
+  let sourceDir = entry.stageDir;
+  let preparedDir = null;
   try {
-    await moveDirFn(entry.stageDir, entry.finalDir);
+    ({ sourceDir, preparedDir } = await prepareStageWithDeps(entry.stageDir, {
+      fsOps,
+      installDepsFn,
+    }));
+  } catch (err) {
+    if (legacyBackupDir && entry.legacyDir) {
+      await fsOps.rename(legacyBackupDir, entry.legacyDir).catch(() => {});
+    }
+    throw err;
+  }
+
+  try {
+    await moveDirFn(sourceDir, entry.finalDir);
   } catch (err) {
     if (legacyBackupDir && entry.legacyDir) {
       await fsOps.rename(legacyBackupDir, entry.legacyDir).catch(() => {});
@@ -124,6 +152,11 @@ async function applySinglePendingUpdate(
       return { status: "still_locked", entry, error: err };
     }
     throw err;
+  }
+
+  if (preparedDir) {
+    await fsOps.rm(entry.stageDir, { recursive: true, force: true }).catch(() => {});
+    await cleanupStageDeps(entry.stageDir, { fsOps });
   }
 
   const staleDisabledDir = path.join(
@@ -176,6 +209,7 @@ export async function applyPendingUpdates({
   logger = console,
   fsOps = fs,
   moveDirFn = moveDirAtomic,
+  installDepsFn = installRuntimeDependencies,
 } = {}) {
   if (!store) {
     throw new TypeError("applyPendingUpdates requires a store instance.");
@@ -194,6 +228,7 @@ export async function applyPendingUpdates({
         denylist,
         fsOps,
         moveDirFn,
+        installDepsFn,
       });
       if (outcome.status === "applied") {
         applied.push(outcome.record);

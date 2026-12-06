@@ -7,6 +7,7 @@ import {
   uninstallPlugin as uninstallPluginArtifact,
 } from "./installer.mjs";
 import { applyPendingUpdates, spawnShutdownSwapWorker } from "./pending-updates.mjs";
+import { cleanupStageDeps } from "./npm-deps.mjs";
 import { runPreflightChecks } from "./preflight.mjs";
 import { fetchReleaseNotesSince } from "./release-notes.mjs";
 import { detectLiveCollisions, scanInstalledPlugins } from "./scanner-local.mjs";
@@ -374,6 +375,7 @@ export function createMarketplaceService({
         id: entry.id,
       });
       for (const stageDir of removedStages) {
+        await cleanupStageDeps(stageDir);
         await fs.rm(stageDir, { recursive: true, force: true }).catch(() => {});
       }
       cancelledCount += 1;

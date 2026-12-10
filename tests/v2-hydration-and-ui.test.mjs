@@ -151,6 +151,7 @@ describe("v2 slim index hydration, weighted default ranking, npm filter, and 6-p
       catalog: state.catalog,
       tab: state.tab,
       query: state.query,
+      author: state.author,
       category: state.category,
       surface: state.surface,
       maxRisk: state.maxRisk,
@@ -165,6 +166,7 @@ describe("v2 slim index hydration, weighted default ranking, npm filter, and 6-p
     try {
       state.tab = "browse";
       state.query = "";
+      state.author = "";
       state.category = "all";
       state.surface = "all";
       state.maxRisk = "all";
@@ -231,9 +233,19 @@ describe("v2 slim index hydration, weighted default ranking, npm filter, and 6-p
       assert.equal(getActiveFilterCount(), 1);
       assert.deepEqual(getFilteredPlugins().map((p) => p.id), ["acme/fresh-npm"]);
 
+      state.npmOnly = false;
+      state.author = "ACME";
+      assert.deepEqual(getFilteredPlugins().map((p) => p.id), ["acme/fresh-npm", "acme/old-popular"]);
+
       const cardHtml = renderCard(state.catalog.plugins[1]);
       const badgeMatches = cardHtml.match(/class="mp-badge(?:\s|")/g) || [];
       assert.equal(badgeMatches.length, 6);
+      assert.match(cardHtml, /<p class="mp-summary">Published on npm<\/p>/);
+      assert.doesNotMatch(cardHtml, /mp-desc-toggle|Read more/);
+      assert.match(
+        cardHtml,
+        /<button type="button" class="mp-author-btn is-active" data-filter-author="acme" aria-pressed="true"/
+      );
 
       const mockPills = [0, 0, 24, 24, 48, 48].map((top) => ({
         offsetTop: top,

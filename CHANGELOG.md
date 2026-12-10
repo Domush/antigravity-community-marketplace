@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-community-marketplace` will be documented in this file.
 
+## [1.1.1] - 2026-12-10
+
+### Improved
+- **Cleaner Plugin Cards & Author Filtering:** Displays full plugin descriptions directly without a Read more toggle, allows card titles to wrap cleanly across two lines, prevents bottom-row capability pills from clipping vertically, and lets you click any author name to filter plugins by that author.
+
 ## [1.1.0] - 2026-12-10
 
 ### Added

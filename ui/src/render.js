@@ -205,8 +205,15 @@ export function renderCard(p) {
     pendingUpdates.length;
   const topCaps = (p.security?.capabilities || []).slice(0, Math.max(0, MAX_CARD_PILLS - prefixCount));
   const summaryText = p.summary || "No description provided.";
-  const isExpanded = state.expandedIds.has(p.id);
-  const showDescToggle = summaryText.length > 95;
+  const authorLogin = typeof p?.author?.login === "string" ? p.author.login.trim() : "";
+  const activeAuthor = typeof state.author === "string" ? state.author.trim().toLowerCase() : "";
+  const isAuthorFiltered = Boolean(
+    activeAuthor && authorLogin && activeAuthor === authorLogin.toLowerCase()
+  );
+  const authorEl =
+    !p.isManualOnly && authorLogin && authorLogin.toLowerCase() !== "unknown"
+      ? `<button type="button" class="mp-author-btn${isAuthorFiltered ? " is-active" : ""}" data-filter-author="${esc(authorLogin)}" aria-pressed="${isAuthorFiltered}" title="${esc(isAuthorFiltered ? `Clear author filter (${authorLogin})` : `Show all plugins by ${authorLogin}`)}">${esc(authorLogin)}</button>`
+      : esc(authorLogin || "unknown");
 
   const actionButtons = [];
   const splitButtonHtml = renderSplitActionButton(p, { mainAction, menuItems }, isBusy);
@@ -242,19 +249,21 @@ export function renderCard(p) {
           ${renderPluginIcon(p)}
           <div class="mp-card-title">
             <span class="mp-card-name">${esc(p.name)}</span>
-            <span class="mp-card-sub">
-              ${esc(p.author?.login || "unknown")} &middot; v${esc(p.version)} &middot; &#9733; ${esc(p.stats?.stars ?? 0)}
-            </span>
+            <div class="mp-card-sub">
+              ${authorEl} &middot; v${esc(p.version)} &middot; &#9733; ${esc(p.stats?.stars ?? 0)}
+            </div>
           </div>
         </div>`
     : `<div class="mp-card-ident">
           ${renderPluginIcon(p)}
-          <button type="button" class="mp-card-title-btn" data-open-drawer="${esc(p.id)}" data-drawer-tab="overview" title="Open README, release notes, and repository details">
-            <span class="mp-card-name">${esc(p.name)}</span>
-            <span class="mp-card-sub">
-              ${esc(p.author?.login || "unknown")} &middot; v${esc(p.version)} &middot; &#9733; ${esc(p.stats?.stars ?? 0)}
-            </span>
-          </button>
+          <div class="mp-card-title">
+            <button type="button" class="mp-card-title-btn" data-open-drawer="${esc(p.id)}" data-drawer-tab="overview" title="Open README, release notes, and repository details">
+              <span class="mp-card-name">${esc(p.name)}</span>
+            </button>
+            <div class="mp-card-sub">
+              ${authorEl} &middot; v${esc(p.version)} &middot; &#9733; ${esc(p.stats?.stars ?? 0)}
+            </div>
+          </div>
         </div>`;
 
   return `
@@ -271,14 +280,7 @@ export function renderCard(p) {
         </div>
       </div>
 
-      <div class="mp-desc-wrap">
-        <p class="mp-summary mp-card-desc ${isExpanded ? "is-expanded" : ""}" title="${esc(summaryText)}">${esc(summaryText)}</p>
-        ${
-          showDescToggle
-            ? `<button type="button" class="mp-desc-toggle" data-toggle-desc="${esc(p.id)}" aria-expanded="${isExpanded}" title="${isExpanded ? "Collapse description" : "Expand full description"}">${isExpanded ? "Show less" : "Read more"}</button>`
-            : ""
-        }
-      </div>
+      <p class="mp-summary">${esc(summaryText)}</p>
 
       <div class="mp-pill-row">
         <span class="mp-badge mp-risk-${esc(riskTier)}" title="${esc(riskDescription(riskTier))}">Risk: ${esc(riskTier)}</span>
@@ -312,10 +314,13 @@ export function renderCard(p) {
 
 export function updateFilterControls() {
   const activeCount = getActiveFilterCount();
+  const hasAuthorFilter = Boolean(typeof state.author === "string" && state.author.trim());
   const hasNonDefaultSort = state.sort !== "default";
   const toggleBtn = document.getElementById("btn-toggle-filters");
   const clearBtn = document.getElementById("btn-clear-filters");
   const drawerEl = document.getElementById("filter-drawer");
+  const authorRow = document.getElementById("active-author-row");
+  const clearAuthorBtn = document.getElementById("btn-clear-author");
 
   if (toggleBtn) {
     toggleBtn.textContent = activeCount > 0 ? `Filters (${activeCount})` : "Filters";
@@ -326,10 +331,16 @@ export function updateFilterControls() {
       : "Show or hide category, surface, risk, and sort filters";
   }
   if (clearBtn) {
-    clearBtn.hidden = activeCount === 0 && !hasNonDefaultSort;
+    clearBtn.hidden = activeCount === 0 && !hasNonDefaultSort && !hasAuthorFilter;
   }
   if (drawerEl) {
     drawerEl.hidden = !state.filtersOpen;
+  }
+  if (authorRow && clearAuthorBtn) {
+    authorRow.hidden = !hasAuthorFilter;
+    if (hasAuthorFilter) {
+      clearAuthorBtn.innerHTML = `Author: ${esc(state.author.trim())} &times;`;
+    }
   }
 }
 

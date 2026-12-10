@@ -29,20 +29,20 @@ export const state = {
   pendingUpdates: [], // [{ id, slug, scope, version, stagedAt }]
   workspaceRoots: [],
   activeProjectRoot: "",
-  clientVersion: "1.1.0",
+  clientVersion: "1.1.1",
   selfUpdate: null,
   selfUpdateBusy: false,
   platform: "",
   dismissedSelfUpdate: false,
   requiresReload: false,
   busyIds: new Set(),
-  expandedIds: new Set(),
   openActionMenuId: null,
   errorMessage: "",
 
   // View controls
   tab: "browse",
   query: "",
+  author: "",
   category: "all",
   surface: "all",
   maxRisk: "all",
@@ -372,6 +372,7 @@ export function getFilteredPlugins() {
   const favSet = new Set(state.prefs.favorites || []);
   const hiddenSet = new Set(state.prefs.hidden || []);
   const q = state.query.trim().toLowerCase();
+  const authorFilter = typeof state.author === "string" ? state.author.trim().toLowerCase() : "";
 
   // Merge catalog plugins + any locally installed manual plugins when viewing Installed tab
   let items = (state.catalog.plugins || []).filter((p) => !isSelfMarketplacePlugin(p));
@@ -408,6 +409,7 @@ export function getFilteredPlugins() {
     if (state.tab === "updates" && !hasUpdateAvailable(p)) return false;
     if (state.tab === "favorites" && !favSet.has(p.id)) return false;
 
+    if (authorFilter && String(p.author?.login || "").toLowerCase() !== authorFilter) return false;
     if (state.category !== "all" && !(p.categories || []).includes(state.category)) return false;
     if (state.noCredsOnly && p.requiresCredentials) return false;
     if (state.npmOnly && !p.npm) return false;

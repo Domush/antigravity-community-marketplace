@@ -82,6 +82,7 @@ function bindEvents() {
 
   document.getElementById("btn-clear-filters").addEventListener("click", () => {
     Object.assign(state, {
+      author: "",
       category: "all",
       surface: "all",
       maxRisk: "all",
@@ -95,6 +96,11 @@ function bindEvents() {
     document.getElementById("sort-select").value = "default";
     document.getElementById("chk-no-creds").checked = false;
     document.getElementById("chk-npm-only").checked = false;
+    render();
+  });
+
+  document.getElementById("btn-clear-author")?.addEventListener("click", () => {
+    state.author = "";
     render();
   });
 
@@ -201,7 +207,7 @@ function bindEvents() {
   });
 
   document.getElementById("plugin-grid").addEventListener("click", (e) => {
-    const el = e.target.closest("[data-open-drawer], [data-toggle-desc], [data-pref], [data-toggle-menu], [data-action]");
+    const el = e.target.closest("[data-open-drawer], [data-filter-author], [data-pref], [data-toggle-menu], [data-action]");
     if (!el) return;
 
     if (el.dataset.toggleMenu) {
@@ -212,10 +218,10 @@ function bindEvents() {
       return;
     }
 
-    if (el.dataset.toggleDesc) {
-      const id = el.dataset.toggleDesc;
-      if (state.expandedIds.has(id)) state.expandedIds.delete(id);
-      else state.expandedIds.add(id);
+    if (el.dataset.filterAuthor) {
+      const clickedAuthor = el.dataset.filterAuthor.trim();
+      state.author =
+        state.author.trim().toLowerCase() === clickedAuthor.toLowerCase() ? "" : clickedAuthor;
       render();
       return;
     }
@@ -317,6 +323,9 @@ function bindEvents() {
 // ---------------------------------------------------------------------------
 async function boot() {
   bindEvents();
+  document.fonts?.ready?.then(() => {
+    clampCardPillRows(document.getElementById("plugin-grid"));
+  });
   await bridge.connect();
   await loadBootstrap(false);
 }

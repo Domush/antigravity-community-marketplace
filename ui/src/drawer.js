@@ -48,13 +48,15 @@ export function renderDrawer() {
   const preflight = state.drawer.detail?.preflight || null;
   const findings = detail?.securityReport?.findings || [];
   const targetCaps = detail?.securityReport?.capabilities || summary.security?.capabilities || [];
+  const release = detail?.release || summary.release;
+  const license = detail?.license || summary.license || "Unknown license";
   const installStatus = targetInstall ? classifyInstallStatus(targetInstall, summary) : null;
   const isAhead = Boolean(installStatus?.isAhead);
   const isUpdate = Boolean(
     targetInstall &&
       (isAhead ||
         targetInstall.matchTier === "repo_origin" ||
-        (!targetInstall.manual && targetInstall.sha !== summary.release?.sha))
+        (!targetInstall.manual && release?.sha && targetInstall.sha !== release.sha))
   );
   const diff = isUpdate ? computePermissionDiff(targetInstall.capabilities, targetCaps) : null;
   const isBusy = state.busyIds.has(summary.id);
@@ -112,7 +114,7 @@ export function renderDrawer() {
         ${renderPluginIcon(summary, "mp-plugin-icon-lg")}
         <div class="mp-drawer-title-meta">
           <h2 style="margin:0;font-size:15px">${esc(summary.name)}</h2>
-          <div class="mp-muted" style="font-size:12px">${esc(summary.id)} &middot; v${esc(summary.version)} &middot; ${esc(summary.license || "Unknown license")}</div>
+          <div class="mp-muted" style="font-size:12px">${esc(summary.id)} &middot; v${esc(summary.version)} &middot; ${esc(license)}</div>
         </div>
       </div>
     </div>

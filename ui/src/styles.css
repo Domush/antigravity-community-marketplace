@@ -405,6 +405,11 @@ select:focus-visible {
   gap: 5px;
 }
 
+.mp-card .mp-pill-row {
+  max-height: 46px;
+  overflow: hidden;
+}
+
 .mp-badge {
   display: inline-flex;
   align-items: center;

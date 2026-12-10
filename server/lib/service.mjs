@@ -1,6 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
+  hydrateCatalogForInstalled,
+  hydratePluginEntry,
+  resolveHydratedPluginEntry,
+} from "./hydrate.mjs";
+import {
   getPluginsDir,
   installPlugin as installPluginArtifact,
   setPluginEnabled,
@@ -77,18 +82,27 @@ export function createMarketplaceService({
     return Array.isArray(discovered) ? [...new Set(discovered)] : [];
   }
 
+  async function hydrateForInstalled(index, installed) {
+    return hydrateCatalogForInstalled(catalog, index, installed);
+  }
+
+  async function resolveHydratedEntry(pluginEntry) {
+    return resolveHydratedPluginEntry(catalog, pluginEntry);
+  }
+
   async function getSummary({ initialQuery = "", tab = "browse" } = {}) {
     const [rawIndex, denylist, workspaceRoots] = await Promise.all([
       catalog.getIndex({ force: false }),
       catalog.getDenylist({ force: false }),
       resolveRoots(),
     ]);
-    const index = filterSelfFromCatalogIndex(rawIndex);
+    const baseIndex = filterSelfFromCatalogIndex(rawIndex);
     const installed = await scanInstalledPlugins({
       store,
       workspaceRoot: workspaceRoots[0],
-      catalogPlugins: index.plugins || [],
+      catalogPlugins: baseIndex.plugins || [],
     });
+    const index = await hydrateForInstalled(baseIndex, installed);
     const summary = summarizeStatus(index, denylist, installed);
     return {
       text:
@@ -108,13 +122,13 @@ export function createMarketplaceService({
       resolveRoots(workspaceRoots),
     ]);
 
-    const index = filterSelfFromCatalogIndex(rawIndex);
+    const baseIndex = filterSelfFromCatalogIndex(rawIndex);
     const activeRoot = workspaceRoot || resolvedRoots[0];
     const [installed, selfUpdate] = await Promise.all([
       scanInstalledPlugins({
         store,
         workspaceRoot: activeRoot,
-        catalogPlugins: index.plugins || [],
+        catalogPlugins: baseIndex.plugins || [],
       }),
       inspectSelfInstall({
         rawIndex,
@@ -123,6 +137,7 @@ export function createMarketplaceService({
         getPluginsDirFn: getPluginsDir,
       }),
     ]);
+    const index = await hydrateForInstalled(baseIndex, installed);
 
     return {
       text: `Loaded ${index.plugins?.length || 0} plugins.`,
@@ -146,12 +161,13 @@ export function createMarketplaceService({
       catalog.getDenylist({ force: true }),
       resolveRoots(workspaceRoots),
     ]);
-    const index = filterSelfFromCatalogIndex(rawIndex);
+    const baseIndex = filterSelfFromCatalogIndex(rawIndex);
     const installed = await scanInstalledPlugins({
       store,
       workspaceRoot: workspaceRoot || resolvedRoots[0],
-      catalogPlugins: index.plugins || [],
+      catalogPlugins: baseIndex.plugins || [],
     });
+    const index = await hydrateForInstalled(baseIndex, installed);
     const summary = summarizeStatus(index, denylist, installed);
 
     return {
@@ -176,6 +192,7 @@ export function createMarketplaceService({
       catalog.getPluginDetail(pluginEntry, { force: false }),
       resolveRoots(workspaceRoots),
     ]);
+    const hydratedEntry = hydratePluginEntry(pluginEntry, detail);
 
     const installed = await scanInstalledPlugins({
       store,
@@ -184,13 +201,13 @@ export function createMarketplaceService({
     });
 
     const liveCollisions = detectLiveCollisions({
-      candidateId: pluginEntry.id,
+      candidateId: hydratedEntry.id,
       candidateCollisions: detail.collisions,
       installedPlugins: installed,
     });
 
     const matchingInstalls = installed.filter(
-      (inst) => (inst.id || "").toLowerCase() === pluginEntry.id.toLowerCase()
+      (inst) => (inst.id || "").toLowerCase() === hydratedEntry.id.toLowerCase()
     );
     let oldestInstalledVersion = null;
     for (const inst of matchingInstalls) {
@@ -203,7 +220,7 @@ export function createMarketplaceService({
     const [preflight, sinceNotes] = await Promise.all([
       runPreflightChecks(detail),
       fetchReleaseNotesSince({
-        pluginEntry,
+        pluginEntry: hydratedEntry,
         detail,
         installedVersion: oldestInstalledVersion,
         store,
@@ -238,8 +255,9 @@ export function createMarketplaceService({
       throw new Error(`Plugin not found in registry index: ${id}`);
     }
 
+    const hydratedEntry = await resolveHydratedEntry(pluginEntry);
     const record = await installPluginArtifact({
-      pluginEntry,
+      pluginEntry: hydratedEntry,
       denylist,
       scope,
       workspaceRoot,
@@ -409,6 +427,7 @@ export function createMarketplaceService({
       pendingStageRoot: path.join(store.dataDir, "pending-stages"),
       getPluginsDirFn: getPluginsDir,
       installPluginFn: installPluginArtifact,
+      hydrateEntryFn: resolveHydratedEntry,
     });
 
     await store.upsertPendingUpdate(record.pendingUpdate);

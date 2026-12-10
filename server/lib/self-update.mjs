@@ -46,7 +46,7 @@ export async function inspectSelfInstall({ rawIndex, selfRootDir, activeRoot, ge
   }
 
   return {
-    canSelfUpdate: Boolean(selfEntry?.release?.tarballUrl && scope && slug),
+    canSelfUpdate: Boolean(selfEntry && scope && slug),
     id: selfEntry?.id || null,
     latestVersion: selfEntry?.version || rawIndex?.marketplaceClient?.latestVersion || null,
     scope,
@@ -69,11 +69,13 @@ export async function stageSelfUpdate({
   pendingStageRoot,
   getPluginsDirFn,
   installPluginFn,
+  hydrateEntryFn = null,
 }) {
-  const selfEntry = (rawIndex?.plugins || []).find((p) => isSelfMarketplacePlugin(p));
-  if (!selfEntry) {
+  const rawSelfEntry = (rawIndex?.plugins || []).find((p) => isSelfMarketplacePlugin(p));
+  if (!rawSelfEntry) {
     throw new Error("Marketplace entry not found in registry index.");
   }
+  const selfEntry = hydrateEntryFn ? await hydrateEntryFn(rawSelfEntry) : rawSelfEntry;
   const selfInfo = await inspectSelfInstall({
     rawIndex,
     selfRootDir,

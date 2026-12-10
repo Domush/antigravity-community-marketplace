@@ -168,7 +168,7 @@ export class RegistryCatalog {
     }
 
     this.etagsPath = path.join(store.cacheDir, "etags.json");
-    this.indexCachePath = path.join(store.cacheDir, "index.json");
+    this.indexCachePath = path.join(store.cacheDir, "index-v2.json");
     this.denylistCachePath = path.join(store.cacheDir, "denylist.json");
   }
 
@@ -352,8 +352,8 @@ export class RegistryCatalog {
 
   async getIndex({ force = false } = {}) {
     const res = await this.fetchSignedJson({
-      key: "index",
-      fileName: "index.json",
+      key: "index-v2",
+      fileName: "index-v2.json",
       cachePath: this.indexCachePath,
       docTimestampField: "generatedAt",
       force,
@@ -409,7 +409,7 @@ export class RegistryCatalog {
       }
       if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${detailPath}`);
 
-      // Optional transitive integrity check if crawler includes detailSha256 in index.json
+      // Optional transitive integrity check if crawler includes detailSha256 in index-v2.json
       if (pluginEntry.detailSha256) {
         const actual = crypto.createHash("sha256").update(buf).digest("hex");
         if (actual !== pluginEntry.detailSha256) {

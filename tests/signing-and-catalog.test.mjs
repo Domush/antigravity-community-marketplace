@@ -158,7 +158,7 @@ describe("server/lib/catalog.mjs — valid signatures, caching, and transitive d
       const denylistObj = makeSampleDenylist("2026-11-27T01:00:00Z");
 
       const signedIndex = signArtifact({
-        fileName: "index.json",
+        fileName: "index-v2.json",
         data: indexObj,
         keypair: kp,
         signedAt: "2026-11-27T01:00:05.000Z",
@@ -171,8 +171,8 @@ describe("server/lib/catalog.mjs — valid signatures, caching, and transitive d
       });
 
       const routes = {
-        "/index.json": { body: signedIndex.rawBytes },
-        "/index.json.sig": { body: signedIndex.sigBytes },
+        "/index-v2.json": { body: signedIndex.rawBytes },
+        "/index-v2.json.sig": { body: signedIndex.sigBytes },
         "/denylist.json": { body: signedDenylist.rawBytes },
         "/denylist.json.sig": { body: signedDenylist.sigBytes },
         "/plugins/acme/tool.json": { body: detailBuf },
@@ -192,14 +192,14 @@ describe("server/lib/catalog.mjs — valid signatures, caching, and transitive d
         const deny1 = await catalog.getDenylist({ force: true });
         assert.equal(idx1.totalPlugins, 1);
         assert.equal(deny1.blockedRepos.length, 0);
-        assert.equal(hits.get("/index.json"), 1);
-        assert.equal(hits.get("/index.json.sig"), 1);
+        assert.equal(hits.get("/index-v2.json"), 1);
+        assert.equal(hits.get("/index-v2.json.sig"), 1);
 
         // 2. Forced revalidation hits 304 Not Modified without re-fetching .sig
         const idx2 = await catalog.getIndex({ force: true });
         assert.equal(idx2.totalPlugins, 1);
-        assert.equal(hits.get("/index.json"), 2);
-        assert.equal(hits.get("/index.json.sig"), 1);
+        assert.equal(hits.get("/index-v2.json"), 2);
+        assert.equal(hits.get("/index-v2.json.sig"), 1);
 
         // 3. Transitive detailSha256 passes on valid detail, fails closed on tampered detail
         const detail = await catalog.getPluginDetail(idx1.plugins[0], { force: true });
@@ -215,7 +215,7 @@ describe("server/lib/catalog.mjs — valid signatures, caching, and transitive d
 
         // 4. Local disk cache tampered -> catalog detects bad cached signature and re-fetches clean signed copy
         await fs.writeFile(
-          path.join(store.cacheDir, "index.json"),
+          path.join(store.cacheDir, "index-v2.json"),
           JSON.stringify({ ...indexObj, totalPlugins: 999 })
         );
         const recovered = await catalog.getIndex({ force: false });
@@ -241,15 +241,15 @@ describe("server/lib/catalog.mjs — tamper, replay, and CDN desync defenses", (
       await store.init();
 
       const validSigned = signArtifact({
-        fileName: "index.json",
+        fileName: "index-v2.json",
         data: makeSampleIndex("2026-11-27T02:00:00Z"),
         keypair: kp,
         signedAt: "2026-11-27T02:00:00.000Z",
       });
 
       const routes = {
-        "/index.json": { body: validSigned.rawBytes },
-        "/index.json.sig": { body: validSigned.sigBytes },
+        "/index-v2.json": { body: validSigned.rawBytes },
+        "/index-v2.json.sig": { body: validSigned.sigBytes },
       };
 
       await withMockRegistryServer(routes, async ({ baseUrl, routes: liveRoutes }) => {
@@ -264,7 +264,7 @@ describe("server/lib/catalog.mjs — tamper, replay, and CDN desync defenses", (
           validSigned.rawBytes.toString("utf8").replace('"totalPlugins": 0', '"totalPlugins": 1'),
           "utf8"
         );
-        liveRoutes.set("/index.json", { body: tamperedJson });
+        liveRoutes.set("/index-v2.json", { body: tamperedJson });
 
         await assert.rejects(
           () => catalog.getIndex({ force: true }),
@@ -277,7 +277,7 @@ describe("server/lib/catalog.mjs — tamper, replay, and CDN desync defenses", (
   it("rejects forged Ed25519 signature bytes even when sha256 matches tampered JSON", () => {
     const kp = makeKeypair();
     const signed = signArtifact({
-      fileName: "index.json",
+      fileName: "index-v2.json",
       data: makeSampleIndex("2026-11-27T02:00:00Z"),
       keypair: kp,
       signedAt: "2026-11-27T02:00:00.000Z",
@@ -295,7 +295,7 @@ describe("server/lib/catalog.mjs — tamper, replay, and CDN desync defenses", (
     assert.throws(
       () =>
         verifySignedArtifact({
-          fileName: "index.json",
+          fileName: "index-v2.json",
           rawBytes: forgedRaw,
           sigEnvelope: forgedEnvelope,
           trustedKeysMap: new Map([[kp.keyId, kp.publicKey]]),
@@ -304,7 +304,7 @@ describe("server/lib/catalog.mjs — tamper, replay, and CDN desync defenses", (
     );
   });
 
-  it("rejects cross-file replay (valid denylist.json + .sig served as index.json)", async () => {
+  it("rejects cross-file replay (valid denylist.json + .sig served as index-v2.json)", async () => {
     const kp = makeKeypair();
     await withTempDir(async (dataDir) => {
       const store = new PluginStore(dataDir);
@@ -318,8 +318,8 @@ describe("server/lib/catalog.mjs — tamper, replay, and CDN desync defenses", (
       });
 
       const routes = {
-        "/index.json": { body: legitDenylist.rawBytes },
-        "/index.json.sig": { body: legitDenylist.sigBytes },
+        "/index-v2.json": { body: legitDenylist.rawBytes },
+        "/index-v2.json.sig": { body: legitDenylist.sigBytes },
       };
 
       await withMockRegistryServer(routes, async ({ baseUrl }) => {
@@ -343,21 +343,21 @@ describe("server/lib/catalog.mjs — tamper, replay, and CDN desync defenses", (
       await store.init();
 
       const oldArtifact = signArtifact({
-        fileName: "index.json",
+        fileName: "index-v2.json",
         data: makeSampleIndex("2026-11-27T01:00:00Z"),
         keypair: kp,
         signedAt: "2026-11-27T01:00:00.000Z",
       });
       const newArtifact = signArtifact({
-        fileName: "index.json",
+        fileName: "index-v2.json",
         data: makeSampleIndex("2026-11-27T02:00:00Z"),
         keypair: kp,
         signedAt: "2026-11-27T02:00:00.000Z",
       });
 
       const routes = {
-        "/index.json": { body: newArtifact.rawBytes },
-        "/index.json.sig": (_req, hitCount) => ({
+        "/index-v2.json": { body: newArtifact.rawBytes },
+        "/index-v2.json.sig": (_req, hitCount) => ({
           body: hitCount === 1 ? oldArtifact.sigBytes : newArtifact.sigBytes,
         }),
       };
@@ -370,8 +370,8 @@ describe("server/lib/catalog.mjs — tamper, replay, and CDN desync defenses", (
 
         const idx = await catalog.getIndex({ force: true });
         assert.equal(idx.generatedAt, "2026-11-27T02:00:00Z");
-        assert.equal(hits.get("/index.json"), 2);
-        assert.equal(hits.get("/index.json.sig"), 2);
+        assert.equal(hits.get("/index-v2.json"), 2);
+        assert.equal(hits.get("/index-v2.json.sig"), 2);
       });
     });
   });

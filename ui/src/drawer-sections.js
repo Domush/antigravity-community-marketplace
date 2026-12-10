@@ -47,11 +47,24 @@ export function buildProjectInstalledWarning({ installs = [], pending = null } =
   `;
 }
 
+function resolveDrawerMeta(summary, detail) {
+  const release = detail?.release || summary?.release || {};
+  const repoUrl =
+    detail?.repoUrl ||
+    summary?.repoUrl ||
+    (typeof summary?.id === "string" && summary.id.includes("/")
+      ? `https://github.com/${summary.id}`
+      : "");
+  const npm = detail?.npm || summary?.npm || null;
+  return { release, repoUrl, npm };
+}
+
 function buildReleaseNotesPanel(summary, detail, installedVersion = "", { alwaysShow = false } = {}) {
+  const { release, repoUrl } = resolveDrawerMeta(summary, detail);
   const mdOpts = {
     linkMode: "button",
-    repoUrl: summary.repoUrl,
-    sha: summary.release?.sha || "",
+    repoUrl,
+    sha: release.sha || "",
   };
   const notesMarkdown = detail?.releaseNotesSinceInstalled || detail?.latestReleaseNotes || "";
   const releaseNotesHtml = notesMarkdown ? renderMarkdown(notesMarkdown, mdOpts) : "";
@@ -63,7 +76,7 @@ function buildReleaseNotesPanel(summary, detail, installedVersion = "", { always
       ? `Release Notes (${versions.length} updates since v${esc(installedVersion)})`
       : versions.length > 1
         ? `Release Notes (${versions.length} releases)`
-        : `Release Notes (${esc(summary.release?.ref || `v${summary.version}`)})`;
+        : `Release Notes (${esc(release.ref || `v${summary.version}`)})`;
 
   return `
     <section class="mp-panel">
@@ -166,6 +179,7 @@ export function buildAuditBlocks({
       </section>
     `);
   } else {
+    const { release, npm } = resolveDrawerMeta(summary, detail);
     blocks.push(`
       <section class="mp-panel">
         <h3>Declared &amp; Detected Capabilities</h3>
@@ -173,8 +187,9 @@ export function buildAuditBlocks({
           ${targetCaps.map((c) => `<span class="mp-badge" title="${esc(capDescription(c))}">${esc(capLabel(c))}</span>`).join("")}
         </div>
         <div class="mp-muted" style="font-size:11px">
-          Pinned Commit: <code>${esc((summary.release?.sha || "").slice(0, 12))}</code> &middot;
-          Tree SHA-256: <code>${esc((summary.release?.contentTreeSha256 || "").slice(0, 12))}...</code>
+          Pinned Commit: <code>${esc((release.sha || "").slice(0, 12))}</code> &middot;
+          Tree SHA-256: <code>${esc((release.contentTreeSha256 || "").slice(0, 12))}...</code>
+          ${npm?.pkg ? ` &middot; npm: <code>${esc(npm.pkg)}</code> (${esc(npm.weeklyDownloads ?? 0)}/wk)` : ""}
         </div>
       </section>
     `);
@@ -296,13 +311,14 @@ export function buildAuditBlocks({
 
 /** Build the README & Release Notes tab HTML for the detail drawer. */
 export function buildOverviewHtml(summary, detail, installedVersion = "") {
+  const { release, repoUrl } = resolveDrawerMeta(summary, detail);
   const reportUrl =
     `${REGISTRY_ISSUE_REPO}/issues/new?title=${encodeURIComponent(`Report plugin: ${summary.id}`)}` +
-    `&body=${encodeURIComponent(`Plugin: ${summary.id}\nSHA: ${summary.release?.sha || ""}\nReason:\n`)}`;
+    `&body=${encodeURIComponent(`Plugin: ${summary.id}\nSHA: ${release.sha || ""}\nReason:\n`)}`;
   const mdOpts = {
     linkMode: "button",
-    repoUrl: summary.repoUrl,
-    sha: summary.release?.sha || "",
+    repoUrl,
+    sha: release.sha || "",
   };
   const releaseNotesPanel = buildReleaseNotesPanel(summary, detail, installedVersion, {
     alwaysShow: false,
@@ -318,7 +334,7 @@ export function buildOverviewHtml(summary, detail, installedVersion = "") {
       ${readmeHtml || `<p class="mp-muted" style="margin:0">No README available.</p>`}
     </section>
     <div class="mp-btn-group">
-      <button type="button" class="mp-btn" data-open-url="${esc(summary.repoUrl)}" title="Open this plugin repository on GitHub">Open GitHub Repo &nearr;</button>
+      <button type="button" class="mp-btn" data-open-url="${esc(repoUrl)}" title="Open this plugin repository on GitHub">Open GitHub Repo &nearr;</button>
       <button type="button" class="mp-btn mp-btn-danger" data-open-url="${esc(reportUrl)}" title="Open a pre-filled GitHub issue to report a malicious or broken plugin">Report Plugin &nearr;</button>
     </div>
   `;

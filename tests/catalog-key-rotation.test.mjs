@@ -104,21 +104,21 @@ describe("server/lib/catalog.mjs — key rotation and keyId pinning", () => {
       await store.init();
 
       const signedByV1 = signArtifact({
-        fileName: "index.json",
+        fileName: "index-v2.json",
         data: makeSampleIndex("2026-11-27T01:00:00Z"),
         keypair: keyV1,
         signedAt: "2026-11-27T01:00:00.000Z",
       });
       const signedByV2 = signArtifact({
-        fileName: "index.json",
+        fileName: "index-v2.json",
         data: makeSampleIndex("2026-11-27T02:00:00Z"),
         keypair: keyV2,
         signedAt: "2026-11-27T02:00:00.000Z",
       });
 
       const routes = {
-        "/index.json": { body: signedByV1.rawBytes },
-        "/index.json.sig": { body: signedByV1.sigBytes },
+        "/index-v2.json": { body: signedByV1.rawBytes },
+        "/index-v2.json.sig": { body: signedByV1.sigBytes },
       };
 
       await withMockRegistryServer(routes, async ({ baseUrl, routes: liveRoutes }) => {
@@ -135,8 +135,8 @@ describe("server/lib/catalog.mjs — key rotation and keyId pinning", () => {
         assert.equal(resV1.generatedAt, "2026-11-27T01:00:00Z");
 
         // Phase 2: Registry rotates GitHub Actions secret to keyV2 -> seamless verification
-        liveRoutes.set("/index.json", { body: signedByV2.rawBytes });
-        liveRoutes.set("/index.json.sig", { body: signedByV2.sigBytes });
+        liveRoutes.set("/index-v2.json", { body: signedByV2.rawBytes });
+        liveRoutes.set("/index-v2.json.sig", { body: signedByV2.sigBytes });
 
         const resV2 = await dualKeyCatalog.getIndex({ force: true });
         assert.equal(resV2.generatedAt, "2026-11-27T02:00:00Z");
@@ -153,8 +153,8 @@ describe("server/lib/catalog.mjs — key rotation and keyId pinning", () => {
         assert.equal(okV2.generatedAt, "2026-11-27T02:00:00Z");
 
         // Rejects keyV1 with explicit untrusted keyId error
-        liveRoutes.set("/index.json", { body: signedByV1.rawBytes });
-        liveRoutes.set("/index.json.sig", { body: signedByV1.sigBytes });
+        liveRoutes.set("/index-v2.json", { body: signedByV1.rawBytes });
+        liveRoutes.set("/index-v2.json.sig", { body: signedByV1.sigBytes });
 
         await assert.rejects(
           () => retiredKeyCatalog.getIndex({ force: true }),

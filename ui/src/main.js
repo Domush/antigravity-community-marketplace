@@ -2,7 +2,7 @@ import { createMarketplaceActions } from "./actions.js";
 import { createHostBridge } from "./bridge.js";
 import { renderDrawer } from "./drawer.js";
 import { getInstallsFor, state } from "./helpers.js";
-import { populateProjectSelector, render } from "./render.js";
+import { clampCardPillRows, populateProjectSelector, render } from "./render.js";
 
 // ---------------------------------------------------------------------------
 // Dual-Mode Host Bridge (Antigravity Sidecar / HTTP vs MCP App)
@@ -59,6 +59,7 @@ function bindEvents() {
     ["filter-risk", "maxRisk", "value"],
     ["sort-select", "sort", "value"],
     ["chk-no-creds", "noCredsOnly", "checked"],
+    ["chk-npm-only", "npmOnly", "checked"],
     ["chk-show-hidden", "showHidden", "checked"],
   ];
 
@@ -80,13 +81,30 @@ function bindEvents() {
   });
 
   document.getElementById("btn-clear-filters").addEventListener("click", () => {
-    Object.assign(state, { category: "all", surface: "all", maxRisk: "all", sort: "stars", noCredsOnly: false });
+    Object.assign(state, {
+      category: "all",
+      surface: "all",
+      maxRisk: "all",
+      sort: "default",
+      noCredsOnly: false,
+      npmOnly: false,
+    });
     document.getElementById("filter-category").value = "all";
     document.getElementById("filter-surface").value = "all";
     document.getElementById("filter-risk").value = "all";
-    document.getElementById("sort-select").value = "stars";
+    document.getElementById("sort-select").value = "default";
     document.getElementById("chk-no-creds").checked = false;
+    document.getElementById("chk-npm-only").checked = false;
     render();
+  });
+
+  let resizeRaf = 0;
+  window.addEventListener("resize", () => {
+    if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      clampCardPillRows(document.getElementById("plugin-grid"));
+    });
   });
 
   // Hide failed plugin/avatar images via capture listener so the monogram fallback shows cleanly

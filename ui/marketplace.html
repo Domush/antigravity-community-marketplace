@@ -117,6 +117,7 @@
               <option value="elevated">Low + Elevated</option>
             </select>
             <select id="sort-select" class="mp-select" aria-label="Sort plugins" title="Choose how plugin results are ordered">
+              <option value="default">Sort: Recommended</option>
               <option value="stars">Sort: Stars</option>
               <option value="updated">Sort: Recently Updated</option>
               <option value="risk">Sort: Lowest Risk</option>
@@ -125,6 +126,10 @@
             <label class="mp-chip-check" title="Hide plugins that require external API keys or OAuth login">
               <input type="checkbox" id="chk-no-creds" />
               <span>No API Keys</span>
+            </label>
+            <label class="mp-chip-check" title="Show only plugins published as verified npm packages">
+              <input type="checkbox" id="chk-npm-only" />
+              <span>On npm</span>
             </label>
           </div>
         </div>

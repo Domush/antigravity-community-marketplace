@@ -2,6 +2,15 @@
 
 All notable changes to `antigravity-community-marketplace` will be documented in this file.
 
+## [1.1.0] - 2026-12-10
+
+### Added
+- **Streamlined Catalog Sync:** Connects directly to the compact signed v2 registry catalog for fast catalog loading while hydrating full release provenance and audit details seamlessly on demand.
+- **Recommended Ranking & On npm Filter:** Defaults to a balanced **Recommended** sort order factoring in stars, maintenance recency, security posture, and verified npm popularity, plus an **On npm** filter chip inside the filter drawer.
+
+### Improved
+- **Expanded Card Capability Badges:** Displays up to six capability and status badges on each plugin card, cleanly constrained to two rows without overflowing.
+
 ## [1.0.13] - 2026-12-05
 
 ### Improved

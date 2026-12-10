@@ -29,7 +29,7 @@ export const state = {
   pendingUpdates: [], // [{ id, slug, scope, version, stagedAt }]
   workspaceRoots: [],
   activeProjectRoot: "",
-  clientVersion: "1.0.13",
+  clientVersion: "1.1.0",
   selfUpdate: null,
   selfUpdateBusy: false,
   platform: "",
@@ -46,8 +46,9 @@ export const state = {
   category: "all",
   surface: "all",
   maxRisk: "all",
-  sort: "stars",
+  sort: "default",
   noCredsOnly: false,
+  npmOnly: false,
   showHidden: false,
   filtersOpen: false,
 
@@ -95,7 +96,12 @@ export function getPluginInitials(plugin) {
 
 export function getPluginIconUrl(plugin) {
   if (isSafeHttpUrl(plugin?.iconUrl)) return plugin.iconUrl.trim();
+  const hasExplicitAvatar = Boolean(plugin?.author && "avatarUrl" in plugin.author);
   if (isSafeHttpUrl(plugin?.author?.avatarUrl)) return plugin.author.avatarUrl.trim();
+  const login = typeof plugin?.author?.login === "string" ? plugin.author.login.trim() : "";
+  if (!hasExplicitAvatar && login && /^[A-Za-z0-9-]+$/.test(login)) {
+    return `https://github.com/${encodeURIComponent(login)}.png?size=64`;
+  }
   return "";
 }
 
@@ -121,6 +127,7 @@ export function getActiveFilterCount() {
   if (state.surface !== "all") count += 1;
   if (state.maxRisk !== "all") count += 1;
   if (state.noCredsOnly) count += 1;
+  if (state.npmOnly) count += 1;
   return count;
 }
 
@@ -403,6 +410,7 @@ export function getFilteredPlugins() {
 
     if (state.category !== "all" && !(p.categories || []).includes(state.category)) return false;
     if (state.noCredsOnly && p.requiresCredentials) return false;
+    if (state.npmOnly && !p.npm) return false;
 
     if (state.surface === "sidebar_ui" && !p.surface?.hasSidebarUi) return false;
     if (state.surface === "prompt_only" && !(p.security?.capabilities || []).includes("prompt_rules_only")) return false;
@@ -431,6 +439,15 @@ export function getFilteredPlugins() {
   });
 
   items.sort((a, b) => {
+    if (!state.sort || state.sort === "default") {
+      const scoreA = typeof a.score === "number" ? a.score : 0;
+      const scoreB = typeof b.score === "number" ? b.score : 0;
+      return (
+        scoreB - scoreA ||
+        (b.stats?.stars || 0) - (a.stats?.stars || 0) ||
+        a.name.localeCompare(b.name)
+      );
+    }
     if (state.sort === "stars") return (b.stats?.stars || 0) - (a.stats?.stars || 0);
     if (state.sort === "updated") {
       return Date.parse(b.stats?.pushedAt || 0) - Date.parse(a.stats?.pushedAt || 0);

@@ -149,6 +149,37 @@ export function renderAlerts() {
   el.innerHTML = parts.join("");
 }
 
+const MAX_CARD_PILLS = 6;
+
+/**
+ * Clamp each card's `.mp-pill-row` to at most 2 wrapped rows so extra pills
+ * never spill onto a 3rd row or get half-clipped.
+ */
+export function clampCardPillRows(rootEl) {
+  if (!rootEl?.querySelectorAll) return;
+  for (const row of rootEl.querySelectorAll(".mp-card .mp-pill-row")) {
+    const items = [...row.children];
+    for (const item of items) {
+      if (item.dataset?.rowClamped === "1") {
+        item.hidden = false;
+        delete item.dataset.rowClamped;
+      }
+    }
+    const rowTops = [];
+    for (const item of items) {
+      if (item.hidden) continue;
+      const top = item.offsetTop;
+      if (rowTops.length === 0 || top > rowTops[rowTops.length - 1] + 2) {
+        rowTops.push(top);
+      }
+      if (rowTops.length > 2) {
+        item.hidden = true;
+        item.dataset.rowClamped = "1";
+      }
+    }
+  }
+}
+
 export function renderCard(p) {
   const favSet = new Set(state.prefs.favorites || []);
   const hiddenSet = new Set(state.prefs.hidden || []);
@@ -164,7 +195,15 @@ export function renderCard(p) {
   );
 
   const riskTier = p.security?.riskTier || "unverified";
-  const topCaps = (p.security?.capabilities || []).slice(0, 3);
+  const pendingUpdates = getPendingUpdatesFor(p.id);
+  const prefixCount =
+    1 +
+    (p.surface?.hasSidebarUi ? 1 : 0) +
+    (p.requiresCredentials ? 1 : 0) +
+    (globalInst ? 1 : 0) +
+    (projectInst ? 1 : 0) +
+    pendingUpdates.length;
+  const topCaps = (p.security?.capabilities || []).slice(0, Math.max(0, MAX_CARD_PILLS - prefixCount));
   const summaryText = p.summary || "No description provided.";
   const isExpanded = state.expandedIds.has(p.id);
   const showDescToggle = summaryText.length > 95;
@@ -247,7 +286,7 @@ export function renderCard(p) {
         ${p.requiresCredentials ? `<span class="mp-badge mp-risk-elevated" title="Requires external API keys or OAuth login credentials">API Key / OAuth</span>` : ""}
         ${scopeBadge(globalInst, "Global", p)}
         ${scopeBadge(projectInst, "Project", p)}
-        ${getPendingUpdatesFor(p.id)
+        ${pendingUpdates
           .map(
             (pu) =>
               `<span class="mp-badge mp-risk-elevated" title="Verified v${esc(pu.version)} is staged in ${esc(pu.scope)} scope and will finish installing when Antigravity restarts">Pending Restart: v${esc(pu.version)} (${esc(pu.scope)})</span>`
@@ -273,7 +312,7 @@ export function renderCard(p) {
 
 export function updateFilterControls() {
   const activeCount = getActiveFilterCount();
-  const hasNonDefaultSort = state.sort !== "stars";
+  const hasNonDefaultSort = state.sort !== "default";
   const toggleBtn = document.getElementById("btn-toggle-filters");
   const clearBtn = document.getElementById("btn-clear-filters");
   const drawerEl = document.getElementById("filter-drawer");
@@ -323,5 +362,6 @@ export function render() {
     grid.innerHTML = `<div class="mp-empty">No plugins match the current filters.</div>`;
   } else {
     grid.innerHTML = filtered.map(renderCard).join("");
+    clampCardPillRows(grid);
   }
 }

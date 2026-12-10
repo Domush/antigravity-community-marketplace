@@ -179,7 +179,7 @@ server.registerTool(
   "mp_check_updates",
   {
     title: "Check Registry Updates",
-    description: "Revalidates index.json and denylist.json via ETag conditional requests.",
+    description: "Revalidates index-v2.json and denylist.json via ETag conditional requests.",
     inputSchema: TOOL_SCHEMAS.mp_check_updates,
     _meta: { ui: { visibility: ["app"] } },
   },

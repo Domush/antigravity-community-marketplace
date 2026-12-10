@@ -7,11 +7,23 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Antigravity App Compatible](https://img.shields.io/badge/Antigravity%20App-Native%20Plugin-6366f1.svg)]()
 
-🌐 **Web Preview:** Explore the catalog before installing: **[Browse the Community Plugin Marketplace online &rarr;](https://domush.github.io/antigravity-plugin-registry/)** to search over 300 plugins, inspect security audit summaries, and discover what’s available right in your browser.
+🌐 **Web Preview:** Explore the catalog before installing: **[Browse the Community Plugin Marketplace online &rarr;](https://domush.github.io/antigravity-plugin-registry/)** to search over 600 plugins, inspect security audit summaries, and discover what’s available right in your browser.
 
 > **Disclaimer:** This is an independent community project and is not affiliated with or endorsed by Google. Always review audit findings before installing elevated or high-risk plugins.
 
-<img width="1114" height="709" alt="image_e85ed53f11cf726c" src="https://github.com/user-attachments/assets/7cb3e8a7-40b7-45c4-8a48-6ef692d40800" />
+---
+
+<img width="1070" height="812" alt="image_c1e33fcb1f0e073e" src="https://github.com/user-attachments/assets/43f6dd11-dc96-4c6d-b4ef-f24872b70e5e" />
+
+---
+
+## Key Features
+
+* **Global & Project Installs:** Install plugins globally (`~/.gemini/config/plugins/`) or scoped to the active project (`.agents/plugins/`).
+* **Automatic Runtime Dependency Setup:** Automatically installs declared Node.js runtime dependencies cleanly during plugin installations, updates, and marketplace self-updates.
+* **Non-Destructive Enable / Disable:** Pause any installed plugin without deleting its files or local settings; disabled plugins move to a sibling `plugins-disabled/` folder and stop triggering collision warnings.
+* **Manual Plugin Detection & Adoption:** Automatically recognizes plugins you installed manually via exact tree hash or `.git/config` origin so you can track updates and denylist alerts, with opt-in adoption for name-only matches.
+* **Search, Filters & Organization:** Sort by **Recommended** balanced ranking, stars, recent updates, lowest risk, or name; filter by category, surface (`Sidebar UI`, `Prompt/Rules Only`, `Local MCP`, `Shell Hooks`), maximum risk tier, credential requirements, and **On npm** availability; favorite or hide plugins across sessions; and inspect up to six capability badges cleanly fitted to two rows per card.
 
 ---
 
@@ -29,16 +41,6 @@ npx antigravity-community-marketplace install --workspace
 
 Restart or reload the **Google Antigravity App**, and **Community Plugins** appears immediately in your sidebar (installed into `~/.gemini/config/plugins/agy-community-marketplace`, or `.agents/plugins/agy-community-marketplace` for workspace installs).
 
-### Uninstall
-
-```bash
-# Remove global install
-npx antigravity-community-marketplace uninstall
-
-# Or remove per-project workspace install
-npx antigravity-community-marketplace uninstall --workspace
-```
-
 ### Manual Install
 
 1. Download and extract the latest release archive into your global plugins folder:
@@ -48,19 +50,7 @@ npx antigravity-community-marketplace uninstall --workspace
 
 ---
 
-## Opening the Marketplace
-
-Click **Community Plugins** under **Plugins** in the Antigravity App left sidebar (or open it in the side panel via the `open_marketplace` tool). 
-
----
-
-## Key Features
-
-* **Global & Project Installs:** Install plugins globally (`~/.gemini/config/plugins/`) or scoped to the active project (`.agents/plugins/`).
-* **Automatic Runtime Dependency Setup:** Automatically installs declared Node.js runtime dependencies cleanly during plugin installations, updates, and marketplace self-updates.
-* **Non-Destructive Enable / Disable:** Pause any installed plugin without deleting its files or local settings; disabled plugins move to a sibling `plugins-disabled/` folder and stop triggering collision warnings.
-* **Manual Plugin Detection & Adoption:** Automatically recognizes plugins you installed manually via exact tree hash or `.git/config` origin so you can track updates and denylist alerts, with opt-in adoption for name-only matches.
-* **Search, Filters & Organization:** Sort by **Recommended** balanced ranking, stars, recent updates, lowest risk, or name; filter by category, surface (`Sidebar UI`, `Prompt/Rules Only`, `Local MCP`, `Shell Hooks`), maximum risk tier, credential requirements, and **On npm** availability; favorite or hide plugins across sessions; and inspect up to six capability badges cleanly fitted to two rows per card.
+<img width="1060" height="1012" alt="image_75bff36426f7bd08" src="https://github.com/user-attachments/assets/5f795aa1-ec86-4add-8f79-2bc906831e92" />
 
 ---
 
@@ -73,6 +63,10 @@ Every plugin in the registry is scanned by an automated, open-source GitHub Acti
 3. **Emergency Denylist Kill-Switch:** Revoked repositories or compromised commit SHAs are checked live before every install and surfaced as red uninstall alerts if already installed.
 4. **LLM Isolation:** Mutating tools (install, update, toggle, uninstall) are marked `visibility: ["app"]` so AI agents and untrusted prompts cannot invoke them—only your clicks in the sidebar UI can modify plugins.
 5. **Code, Hook & Prompt-Injection Auditing:** Plugins are scanned with Semgrep AST rules, lifecycle hook checks, unpinned `npx`/`uvx` runtime checks, and Markdown prompt-injection heuristics (`SKILL.md`, `agents/*.md`, `rules/*.md`). Every finding links directly to the exact file and line number on GitHub.
+
+---
+
+<img width="1051" height="1007" alt="image_edfc80f507772126" src="https://github.com/user-attachments/assets/aa890670-de0f-49d9-83fb-6170fed2bb6a" />
 
 ---
 
@@ -89,6 +83,16 @@ Every plugin in the registry is scanned by an automated, open-source GitHub Acti
 
 * **Antigravity App:** v2.34.0 or newer (required for MCP App sidebar UIs)
 * **Node.js:** v22 or newer available on `PATH`
+
+### Uninstall
+
+```bash
+# Remove global install
+npx antigravity-community-marketplace uninstall
+
+# Or remove per-project workspace install
+npx antigravity-community-marketplace uninstall --workspace
+```
 
 ---
 

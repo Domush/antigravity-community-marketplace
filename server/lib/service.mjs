@@ -11,13 +11,13 @@ import {
   setPluginEnabled,
   uninstallPlugin as uninstallPluginArtifact,
 } from "./installer.mjs";
-import { applyPendingUpdates, spawnShutdownSwapWorker } from "./pending-updates.mjs";
-import { cleanupStageDeps } from "./npm-deps.mjs";
+import { spawnShutdownSwapWorker } from "./pending-updates.mjs";
 import { runPreflightChecks } from "./preflight.mjs";
 import { fetchReleaseNotesSince } from "./release-notes.mjs";
 import { detectLiveCollisions, scanInstalledPlugins } from "./scanner-local.mjs";
 import { filterSelfFromCatalogIndex, isSelfMarketplacePlugin } from "./self-filter.mjs";
-import { inspectSelfInstall, stageSelfUpdate } from "./self-update.mjs";
+import { inspectSelfInstall } from "./self-update.mjs";
+import { createLifecycleHandlers } from "./service-lifecycle.mjs";
 import { compareSemver, parseSemver } from "./semver.mjs";
 import {
   CLIENT_MANIFEST_PATH,
@@ -29,10 +29,10 @@ import {
   parseServerArgs,
   resolveDataDir,
   ROOT_DIR,
-  STRICT_TOOL_VALIDATORS,
   summarizeStatus,
   TOOL_SCHEMAS,
   ToolValidationError,
+  validateToolArgs,
 } from "./service-config.mjs";
 
 export {
@@ -49,15 +49,6 @@ export {
   TOOL_SCHEMAS,
   ToolValidationError,
 };
-
-function formatZodIssues(issues) {
-  return issues
-    .map((issue) => {
-      const loc = issue.path.length > 0 ? `${issue.path.join(".")}: ` : "";
-      return `${loc}${issue.message}`;
-    })
-    .join("; ");
-}
 
 export function createMarketplaceService({
   catalog,
@@ -82,41 +73,23 @@ export function createMarketplaceService({
     return Array.isArray(discovered) ? [...new Set(discovered)] : [];
   }
 
-  async function hydrateForInstalled(index, installed) {
-    return hydrateCatalogForInstalled(catalog, index, installed);
+  async function hydrateForInstalled(index, installed, { force = false, staleWhileRevalidate = false } = {}) {
+    return hydrateCatalogForInstalled(catalog, index, installed, { force, staleWhileRevalidate });
   }
 
   async function resolveHydratedEntry(pluginEntry) {
     return resolveHydratedPluginEntry(catalog, pluginEntry);
   }
 
-  async function getSummary({ initialQuery = "", tab = "browse" } = {}) {
-    const [rawIndex, denylist, workspaceRoots] = await Promise.all([
-      catalog.getIndex({ force: false }),
-      catalog.getDenylist({ force: false }),
-      resolveRoots(),
-    ]);
-    const baseIndex = filterSelfFromCatalogIndex(rawIndex);
-    const installed = await scanInstalledPlugins({
-      store,
-      workspaceRoot: workspaceRoots[0],
-      catalogPlugins: baseIndex.plugins || [],
-    });
-    const index = await hydrateForInstalled(baseIndex, installed);
-    const summary = summarizeStatus(index, denylist, installed);
-    return {
-      text:
-        `Community Marketplace ready: ${summary.total} plugins, ${summary.installed} installed, ` +
-        `${summary.updates} updates available` +
-        (summary.revoked > 0 ? `, ${summary.revoked} SECURITY ALERTS.` : "."),
-      structuredContent: { initialQuery, tab, summary },
-    };
-  }
-
-  async function getBootstrap({ workspaceRoot, workspaceRoots } = {}) {
+  async function buildBootstrapPayload({
+    workspaceRoot,
+    workspaceRoots,
+    force = false,
+    staleWhileRevalidate = false,
+  } = {}) {
     const [rawIndex, denylist, prefs, pendingUpdates, resolvedRoots] = await Promise.all([
-      catalog.getIndex({ force: false }),
-      catalog.getDenylist({ force: false }),
+      catalog.getIndex({ force, staleWhileRevalidate }),
+      catalog.getDenylist({ force, staleWhileRevalidate }),
       store.getPrefs(),
       store.getPendingUpdates(),
       resolveRoots(workspaceRoots),
@@ -137,44 +110,111 @@ export function createMarketplaceService({
         getPluginsDirFn: getPluginsDir,
       }),
     ]);
-    const index = await hydrateForInstalled(baseIndex, installed);
+    const index = await hydrateForInstalled(baseIndex, installed, { force, staleWhileRevalidate });
+    const revalidating = !force && Boolean(catalog.hasPendingRevalidations?.());
 
     return {
-      text: `Loaded ${index.plugins?.length || 0} plugins.`,
-      structuredContent: {
-        index,
-        denylist,
-        prefs,
-        installed,
-        pendingUpdates,
-        workspaceRoots: resolvedRoots,
-        clientVersion,
-        selfUpdate,
-        platform: process.platform,
-      },
+      index,
+      denylist,
+      prefs,
+      installed,
+      pendingUpdates,
+      workspaceRoots: resolvedRoots,
+      clientVersion,
+      selfUpdate,
+      platform: process.platform,
+      revalidating,
     };
   }
 
-  async function checkUpdates({ workspaceRoot, workspaceRoots } = {}) {
-    const [rawIndex, denylist, resolvedRoots] = await Promise.all([
-      catalog.getIndex({ force: true }),
-      catalog.getDenylist({ force: true }),
-      resolveRoots(workspaceRoots),
+  async function getSummary({ initialQuery = "", tab = "browse" } = {}) {
+    const [rawIndex, denylist, workspaceRoots] = await Promise.all([
+      catalog.getIndex({ force: false, staleWhileRevalidate: true }),
+      catalog.getDenylist({ force: false, staleWhileRevalidate: true }),
+      resolveRoots(),
     ]);
     const baseIndex = filterSelfFromCatalogIndex(rawIndex);
     const installed = await scanInstalledPlugins({
       store,
-      workspaceRoot: workspaceRoot || resolvedRoots[0],
+      workspaceRoot: workspaceRoots[0],
       catalogPlugins: baseIndex.plugins || [],
     });
-    const index = await hydrateForInstalled(baseIndex, installed);
+    const index = await hydrateForInstalled(baseIndex, installed, {
+      force: false,
+      staleWhileRevalidate: true,
+    });
     const summary = summarizeStatus(index, denylist, installed);
+    return {
+      text:
+        `Community Marketplace ready: ${summary.total} plugins, ${summary.installed} installed, ` +
+        `${summary.updates} updates available` +
+        (summary.revoked > 0 ? `, ${summary.revoked} SECURITY ALERTS.` : "."),
+      structuredContent: { initialQuery, tab, summary },
+    };
+  }
 
+  async function getBootstrap({ workspaceRoot, workspaceRoots, forceRefresh = false } = {}) {
+    const force = Boolean(forceRefresh);
+    const payload = await buildBootstrapPayload({
+      workspaceRoot,
+      workspaceRoots,
+      force,
+      staleWhileRevalidate: !force,
+    });
+
+    return {
+      text: `Loaded ${payload.index.plugins?.length || 0} plugins.`,
+      structuredContent: payload,
+    };
+  }
+
+  async function checkUpdates({ workspaceRoot, workspaceRoots, ifRevalidating = false } = {}) {
+    if (ifRevalidating) {
+      if (!catalog.hasPendingRevalidations?.()) {
+        return {
+          text: "Catalog cache is up to date.",
+          structuredContent: { refreshedAt: new Date().toISOString(), changed: false },
+        };
+      }
+      const { changed } = await catalog.waitForRevalidations();
+      if (!changed) {
+        return {
+          text: "Catalog cache is up to date.",
+          structuredContent: { refreshedAt: new Date().toISOString(), changed: false },
+        };
+      }
+      const bootstrap = await buildBootstrapPayload({
+        workspaceRoot,
+        workspaceRoots,
+        force: false,
+        staleWhileRevalidate: false,
+      });
+      const summary = summarizeStatus(bootstrap.index, bootstrap.denylist, bootstrap.installed);
+      return {
+        text: `Checked updates: ${summary.updates} updates available.`,
+        structuredContent: {
+          refreshedAt: new Date().toISOString(),
+          changed: true,
+          ...summary,
+          bootstrap,
+        },
+      };
+    }
+
+    const bootstrap = await buildBootstrapPayload({
+      workspaceRoot,
+      workspaceRoots,
+      force: true,
+      staleWhileRevalidate: false,
+    });
+    const summary = summarizeStatus(bootstrap.index, bootstrap.denylist, bootstrap.installed);
     return {
       text: `Checked updates: ${summary.updates} updates available.`,
       structuredContent: {
         refreshedAt: new Date().toISOString(),
+        changed: true,
         ...summary,
+        bootstrap,
       },
     };
   }
@@ -357,105 +397,17 @@ export function createMarketplaceService({
     };
   }
 
-  async function applyPending() {
-    const denylist = await catalog.getDenylist({ force: false }).catch(() => null);
-    const result = await applyPendingUpdates({ store, denylist });
-    const pendingUpdates = await store.getPendingUpdates();
-    return {
-      text:
-        result.applied.length > 0 && result.stillLocked.length === 0
-          ? `Applied ${result.applied.length} staged update(s).`
-          : result.stillLocked.length > 0
-            ? `${result.stillLocked.length} staged update(s) are still locked by an active plugin process. Close Antigravity App completely to finish.`
-            : "No staged updates pending.",
-      structuredContent: {
-        applied: result.applied,
-        stillLocked: result.stillLocked,
-        failed: result.failed,
-        pendingUpdates,
-        requiresReload: result.applied.length > 0,
-      },
-    };
-  }
-
-  async function cancelPending({ id, scope } = {}) {
-    const current = await store.getPendingUpdates();
-    const targetIdLower = id ? id.toLowerCase() : null;
-    let cancelledCount = 0;
-
-    for (const entry of current) {
-      if (targetIdLower && String(entry.id || "").toLowerCase() !== targetIdLower) continue;
-      if (scope && entry.scope !== scope) continue;
-      const removedStages = await store.removePendingUpdate({
-        finalDir: entry.finalDir,
-        slug: entry.slug,
-        scope: entry.scope,
-        id: entry.id,
-      });
-      for (const stageDir of removedStages) {
-        await cleanupStageDeps(stageDir);
-        await fs.rm(stageDir, { recursive: true, force: true }).catch(() => {});
-      }
-      cancelledCount += 1;
-    }
-
-    const pendingUpdates = await store.getPendingUpdates();
-    return {
-      text:
-        cancelledCount > 0
-          ? `Cancelled ${cancelledCount} pending plugin update(s).`
-          : "No matching pending updates to cancel.",
-      structuredContent: {
-        cancelledCount,
-        pendingUpdates,
-      },
-    };
-  }
-
-  async function selfUpdate({ workspaceRoot, workspaceRoots } = {}) {
-    const [rawIndex, denylist, resolvedRoots] = await Promise.all([
-      catalog.getIndex({ force: false }),
-      catalog.getDenylist({ force: true }),
-      resolveRoots(workspaceRoots),
-    ]);
-    const activeRoot = workspaceRoot || resolvedRoots[0];
-    const record = await stageSelfUpdate({
-      rawIndex,
-      denylist,
-      selfRootDir,
-      activeRoot,
-      pendingStageRoot: path.join(store.dataDir, "pending-stages"),
-      getPluginsDirFn: getPluginsDir,
-      installPluginFn: installPluginArtifact,
-      hydrateEntryFn: resolveHydratedEntry,
-    });
-
-    await store.upsertPendingUpdate(record.pendingUpdate);
-    spawnPendingWatcher({ dataDir: store.dataDir, watchPid: process.pid });
-    return {
-      text: `Staged marketplace self-update ${record.pendingUpdate.id}@${record.pendingUpdate.version} (${record.pendingUpdate.scope}). Restart Antigravity App to complete update.`,
-      structuredContent: {
-        pendingUpdate: record.pendingUpdate,
-        pendingRestart: true,
-        requiresReload: true,
-      },
-    };
-  }
+  const { applyPending, cancelPending, selfUpdate } = createLifecycleHandlers({
+    catalog,
+    store,
+    selfRootDir,
+    resolveRoots,
+    resolveHydratedEntry,
+    spawnPendingWatcher,
+  });
 
   async function executeTool(name, rawArgs = {}, { workspaceRoots } = {}) {
-    if (typeof name !== "string" || !name.trim() || !STRICT_TOOL_VALIDATORS[name]) {
-      throw new ToolValidationError(`Unknown marketplace tool: ${String(name)}`);
-    }
-    if (rawArgs !== undefined && (rawArgs === null || typeof rawArgs !== "object" || Array.isArray(rawArgs))) {
-      throw new ToolValidationError(`Arguments for "${name}" must be a JSON object.`);
-    }
-
-    const parsed = STRICT_TOOL_VALIDATORS[name].safeParse(rawArgs ?? {});
-    if (!parsed.success) {
-      throw new ToolValidationError(`Invalid arguments for "${name}": ${formatZodIssues(parsed.error.issues)}`);
-    }
-
-    const args = parsed.data;
+    const args = validateToolArgs(name, rawArgs);
     switch (name) {
       case "mp_get_bootstrap":
         return getBootstrap({ ...args, workspaceRoots });

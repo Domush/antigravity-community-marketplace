@@ -7,6 +7,39 @@ export function createMarketplaceActions(callServerTool) {
   let bootstrapSeq = 0;
   let drawerSeq = 0;
 
+  function applyBootstrapData(data) {
+    state.catalog = data.index || { plugins: [] };
+    state.denylist = data.denylist || { blockedRepos: [], blockedShas: [] };
+    state.prefs = data.prefs || { favorites: [], hidden: [] };
+    state.installed = data.installed || [];
+    state.pendingUpdates = data.pendingUpdates || [];
+    state.workspaceRoots = data.workspaceRoots || [];
+    if (data.clientVersion) state.clientVersion = data.clientVersion;
+    state.selfUpdate = data.selfUpdate || null;
+    if (data.platform) state.platform = data.platform;
+
+    if (!state.activeProjectRoot && state.workspaceRoots.length > 0) {
+      state.activeProjectRoot = state.workspaceRoots[0];
+    }
+
+    populateCategoryDropdown();
+    populateProjectSelector();
+  }
+
+  async function syncBackgroundRevalidation(seq) {
+    try {
+      const res = await callServerTool("mp_check_updates", {
+        workspaceRoot: state.activeProjectRoot || undefined,
+        ifRevalidating: true,
+      });
+      if (seq !== bootstrapSeq || !res?.changed || !res?.bootstrap) return;
+      applyBootstrapData(res.bootstrap);
+      render();
+    } catch {
+      // Background revalidation errors are non-fatal; cached verified data remains displayed.
+    }
+  }
+
   async function loadBootstrap(forceCheck = false) {
     const seq = ++bootstrapSeq;
     const refreshBtn = document.getElementById("btn-refresh");
@@ -15,31 +48,17 @@ export function createMarketplaceActions(callServerTool) {
     state.errorMessage = "";
 
     try {
-      if (forceCheck) {
-        await callServerTool("mp_check_updates", { workspaceRoot: state.activeProjectRoot || undefined });
-      }
       const data = await callServerTool("mp_get_bootstrap", {
         workspaceRoot: state.activeProjectRoot || undefined,
+        ...(forceCheck ? { forceRefresh: true } : {}),
       });
 
       if (seq !== bootstrapSeq) return;
+      applyBootstrapData(data);
 
-      state.catalog = data.index || { plugins: [] };
-      state.denylist = data.denylist || { blockedRepos: [], blockedShas: [] };
-      state.prefs = data.prefs || { favorites: [], hidden: [] };
-      state.installed = data.installed || [];
-      state.pendingUpdates = data.pendingUpdates || [];
-      state.workspaceRoots = data.workspaceRoots || [];
-      if (data.clientVersion) state.clientVersion = data.clientVersion;
-      state.selfUpdate = data.selfUpdate || null;
-      if (data.platform) state.platform = data.platform;
-
-      if (!state.activeProjectRoot && state.workspaceRoots.length > 0) {
-        state.activeProjectRoot = state.workspaceRoots[0];
+      if (!forceCheck && data.revalidating) {
+        void syncBackgroundRevalidation(seq);
       }
-
-      populateCategoryDropdown();
-      populateProjectSelector();
     } catch (err) {
       if (seq !== bootstrapSeq) return;
       state.errorMessage = err.message;

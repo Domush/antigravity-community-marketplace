@@ -13,40 +13,57 @@ const MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
 const MAX_FILES = 5000;
 const TARBALL_FETCH_TIMEOUT_MS = 60_000;
 
+const READ_BATCH_SIZE = 16;
+
 async function collectRelativeFiles(
   rootDir,
   currentDir = rootDir,
   out = [],
-  { excludeDotGit = false } = {}
+  { excludeDotGit = false, maxFiles = null } = {}
 ) {
   const entries = await fs.readdir(currentDir, { withFileTypes: true });
   for (const entry of entries) {
     if (excludeDotGit && entry.name === ".git") continue;
     const full = path.join(currentDir, entry.name);
     if (entry.isDirectory()) {
-      await collectRelativeFiles(rootDir, full, out, { excludeDotGit });
+      const ok = await collectRelativeFiles(rootDir, full, out, { excludeDotGit, maxFiles });
+      if (ok === null) return null;
     } else if (entry.isFile()) {
       out.push(path.relative(rootDir, full).split(path.sep).join("/"));
+      if (maxFiles !== null && out.length > maxFiles) {
+        return null;
+      }
     }
   }
   return out;
 }
 
-export async function computeContentTreeSha256(rootDir, { excludeDotGit = false } = {}) {
-  const files = await collectRelativeFiles(rootDir, rootDir, [], { excludeDotGit });
+export async function computeContentTreeSha256(
+  rootDir,
+  { excludeDotGit = false, maxFiles = null } = {}
+) {
+  const files = await collectRelativeFiles(rootDir, rootDir, [], { excludeDotGit, maxFiles });
+  if (files === null) return null;
   files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
   const hash = crypto.createHash("sha256");
   const nul = Buffer.from([0]);
 
-  for (const relPath of files) {
-    const bytes = await fs.readFile(path.join(rootDir, ...relPath.split("/")));
-    hash.update(relPath, "utf8");
-    hash.update(nul);
-    hash.update(String(bytes.length), "utf8");
-    hash.update(nul);
-    hash.update(bytes);
-    hash.update(nul);
+  for (let i = 0; i < files.length; i += READ_BATCH_SIZE) {
+    const batch = files.slice(i, i + READ_BATCH_SIZE);
+    const buffers = await Promise.all(
+      batch.map((relPath) => fs.readFile(path.join(rootDir, ...relPath.split("/"))))
+    );
+    for (let j = 0; j < batch.length; j++) {
+      const relPath = batch[j];
+      const bytes = buffers[j];
+      hash.update(relPath, "utf8");
+      hash.update(nul);
+      hash.update(String(bytes.length), "utf8");
+      hash.update(nul);
+      hash.update(bytes);
+      hash.update(nul);
+    }
   }
   return hash.digest("hex");
 }

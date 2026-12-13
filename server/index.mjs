@@ -163,9 +163,9 @@ server.registerTool(
     inputSchema: TOOL_SCHEMAS.mp_get_bootstrap,
     _meta: { ui: { visibility: ["app"] } },
   },
-  async ({ workspaceRoot } = {}) => {
+  async ({ workspaceRoot, forceRefresh } = {}) => {
     try {
-      return toToolResponse(await service.getBootstrap({ workspaceRoot }));
+      return toToolResponse(await service.getBootstrap({ workspaceRoot, forceRefresh }));
     } catch (err) {
       return toolError(`Bootstrap failed: ${err.message}`);
     }
@@ -183,9 +183,9 @@ server.registerTool(
     inputSchema: TOOL_SCHEMAS.mp_check_updates,
     _meta: { ui: { visibility: ["app"] } },
   },
-  async ({ workspaceRoot } = {}) => {
+  async ({ workspaceRoot, ifRevalidating } = {}) => {
     try {
-      return toToolResponse(await service.checkUpdates({ workspaceRoot }));
+      return toToolResponse(await service.checkUpdates({ workspaceRoot, ifRevalidating }));
     } catch (err) {
       return toolError(`Update check failed: ${err.message}`);
     }

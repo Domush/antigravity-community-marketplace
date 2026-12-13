@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-community-marketplace` will be documented in this file.
 
+## [1.1.2] - 2026-12-13
+
+### Improved
+- **Instant Marketplace Loading & Smoother Browsing:** Opens directly from your verified local catalog cache while refreshing updates quietly in the background, speeds up local plugin discovery, streamlines update checks into a single pass, and renders the catalog smoothly in incremental batches as you scroll or search.
+
 ## [1.1.1] - 2026-12-10
 
 ### Improved

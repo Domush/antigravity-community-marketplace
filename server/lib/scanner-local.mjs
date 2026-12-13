@@ -124,6 +124,27 @@ function buildCatalogLookup(catalogPlugins = []) {
   return { byTreeHash, byRepoId, byPluginName };
 }
 
+const MAX_UNMANAGED_HASH_FILES = 2500;
+const NON_TARBALL_RUNTIME_DIRS = new Set([
+  ".venv",
+  "venv",
+  "node_modules",
+  "__pycache__",
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+  ".tox",
+]);
+
+async function hasNonTarballRuntimeDir(pluginDir) {
+  try {
+    const entries = await fs.readdir(pluginDir, { withFileTypes: true });
+    return entries.some((entry) => entry.isDirectory() && NON_TARBALL_RUNTIME_DIRS.has(entry.name));
+  } catch {
+    return false;
+  }
+}
+
 /** Extract runtime-namespaced MCP server keys, hook events, /slash commands, and agent names. */
 async function inspectLocalSurfaces(pluginDir, manifest) {
   const mcpServerNames = new Set();
@@ -134,8 +155,14 @@ async function inspectLocalSurfaces(pluginDir, manifest) {
     ? manifest.name.trim()
     : path.basename(pluginDir);
 
+  const [mcpConfig, hooksConfig, skillEntries, agentEntries] = await Promise.all([
+    readJsonSafe(path.join(pluginDir, "mcp_config.json")),
+    readJsonSafe(path.join(pluginDir, "hooks.json")),
+    fs.readdir(path.join(pluginDir, "skills"), { withFileTypes: true }).catch(() => null),
+    fs.readdir(path.join(pluginDir, "agents"), { withFileTypes: true }).catch(() => null),
+  ]);
+
   // 1. mcp_config.json -> runtime-namespaced keys (<pluginName>_<serverKey>)
-  const mcpConfig = await readJsonSafe(path.join(pluginDir, "mcp_config.json"));
   const rawServers = mcpConfig?.mcpServers || manifest?.mcpServers || {};
   if (rawServers && typeof rawServers === "object" && !Array.isArray(rawServers)) {
     for (const key of Object.keys(rawServers)) {
@@ -144,7 +171,6 @@ async function inspectLocalSurfaces(pluginDir, manifest) {
   }
 
   // 2. hooks.json -> canonical named hook groups, flat event maps, or { hooks: { ... } }
-  const hooksConfig = await readJsonSafe(path.join(pluginDir, "hooks.json"));
   const rawHooks = hooksConfig || manifest?.hooks || {};
   const collectEvents = (obj) => {
     if (!obj || typeof obj !== "object" || Array.isArray(obj)) return;
@@ -165,49 +191,49 @@ async function inspectLocalSurfaces(pluginDir, manifest) {
     }
   }
 
-  // 3. Skills (skills/<dir>/SKILL.md) -> prefer frontmatter `name`, fallback to folder name
+  // 3 & 4. Skills and Custom Agents in parallel
   const skillsDir = path.join(pluginDir, "skills");
-  try {
-    const skillEntries = await fs.readdir(skillsDir, { withFileTypes: true });
-    for (const entry of skillEntries) {
-      if (!entry.isDirectory()) continue;
-      const skillMd = path.join(skillsDir, entry.name, "SKILL.md");
-      const content = await fs.readFile(skillMd, "utf8").catch(() => null);
-      if (content === null) continue;
-      const { data } = parseFrontmatter(content);
-      const skillName =
-        typeof data.name === "string" && data.name.trim() ? data.name.trim() : entry.name;
-      slashCommands.add(skillName.startsWith("/") ? skillName : `/${skillName}`);
-    }
-  } catch {
-    // No skills directory
-  }
-
-  // 4. Custom agents (agents/*.md or agents/<dir>/agent.md)
   const agentsDir = path.join(pluginDir, "agents");
-  try {
-    const agentEntries = await fs.readdir(agentsDir, { withFileTypes: true });
-    for (const entry of agentEntries) {
-      let agentMdPath = null;
-      let fallbackName = null;
-      if (entry.isFile() && entry.name.endsWith(".md")) {
-        agentMdPath = path.join(agentsDir, entry.name);
-        fallbackName = entry.name.replace(/\.md$/i, "");
-      } else if (entry.isDirectory()) {
-        agentMdPath = path.join(agentsDir, entry.name, "agent.md");
-        fallbackName = entry.name;
-      }
-      if (!agentMdPath) continue;
-      const content = await fs.readFile(agentMdPath, "utf8").catch(() => null);
-      if (content === null) continue;
-      const { data } = parseFrontmatter(content);
-      const agentName =
-        typeof data.name === "string" && data.name.trim() ? data.name.trim() : fallbackName;
-      if (agentName) agentNames.add(agentName);
-    }
-  } catch {
-    // No agents directory
-  }
+  await Promise.all([
+    Array.isArray(skillEntries)
+      ? Promise.all(
+          skillEntries
+            .filter((entry) => entry.isDirectory())
+            .map(async (entry) => {
+              const content = await fs
+                .readFile(path.join(skillsDir, entry.name, "SKILL.md"), "utf8")
+                .catch(() => null);
+              if (content === null) return;
+              const { data } = parseFrontmatter(content);
+              const skillName =
+                typeof data.name === "string" && data.name.trim() ? data.name.trim() : entry.name;
+              slashCommands.add(skillName.startsWith("/") ? skillName : `/${skillName}`);
+            })
+        )
+      : Promise.resolve(),
+    Array.isArray(agentEntries)
+      ? Promise.all(
+          agentEntries.map(async (entry) => {
+            let agentMdPath = null;
+            let fallbackName = null;
+            if (entry.isFile() && entry.name.endsWith(".md")) {
+              agentMdPath = path.join(agentsDir, entry.name);
+              fallbackName = entry.name.replace(/\.md$/i, "");
+            } else if (entry.isDirectory()) {
+              agentMdPath = path.join(agentsDir, entry.name, "agent.md");
+              fallbackName = entry.name;
+            }
+            if (!agentMdPath) return;
+            const content = await fs.readFile(agentMdPath, "utf8").catch(() => null);
+            if (content === null) return;
+            const { data } = parseFrontmatter(content);
+            const agentName =
+              typeof data.name === "string" && data.name.trim() ? data.name.trim() : fallbackName;
+            if (agentName) agentNames.add(agentName);
+          })
+        )
+      : Promise.resolve(),
+  ]);
 
   // Explicit commands declared in manifest (if any)
   if (Array.isArray(manifest?.commands)) {
@@ -225,106 +251,118 @@ async function inspectLocalSurfaces(pluginDir, manifest) {
   };
 }
 
+async function inspectScopeEntry(entry, rootDir, scope, lockByPath, { enabled, catalogLookup }) {
+  // Skip hidden temp staging dirs (.slug.install.*.tmp) and backups
+  if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name.includes(".bak.")) {
+    return null;
+  }
+
+  const pluginDir = path.join(rootDir, entry.name);
+  const manifest = await readPluginManifest(pluginDir);
+  if (!manifest) return null;
+
+  const normalizedPath = path.resolve(pluginDir).toLowerCase();
+  const lockRecord = lockByPath.get(normalizedPath) || null;
+  if (
+    isSelfMarketplacePlugin({
+      id: lockRecord?.id || manifest.name || entry.name,
+      slug: entry.name,
+      name: manifest.name,
+    })
+  ) {
+    return null;
+  }
+  const surfaces = await inspectLocalSurfaces(pluginDir, manifest);
+
+  const record = {
+    id: lockRecord?.id || manifest.name || entry.name,
+    slug: entry.name,
+    name: manifest.name || entry.name,
+    scope,
+    installPath: pluginDir,
+    enabled,
+    version: lockRecord?.version || manifest.version || "local",
+    sha: lockRecord?.sha || null,
+    contentTreeSha256: lockRecord?.contentTreeSha256 || null,
+    capabilities: lockRecord?.capabilities || [],
+    installedAt: lockRecord?.installedAt || null,
+    manual: !lockRecord,
+    matchTier: lockRecord ? "managed" : "unmatched",
+    originRepoId: null,
+    suggestedMatches: [],
+    surfaces,
+  };
+
+  // 3-Tier Reconciliation for unmanaged manual installs against the signed catalog
+  if (!lockRecord && catalogLookup && catalogLookup.byRepoId.size > 0) {
+    const shouldHashTree =
+      catalogLookup.byTreeHash.size > 0 && !(await hasNonTarballRuntimeDir(pluginDir));
+    const localHash = shouldHashTree
+      ? await computeContentTreeSha256(pluginDir, {
+          excludeDotGit: true,
+          maxFiles: MAX_UNMANAGED_HASH_FILES,
+        }).catch(() => null)
+      : null;
+    const hashMatch = localHash ? catalogLookup.byTreeHash.get(localHash) : null;
+
+    if (hashMatch) {
+      // Tier 1: Cryptographically identical to a verified registry release -> auto-link & track
+      record.id = hashMatch.id;
+      record.version = hashMatch.version;
+      record.sha = hashMatch.release.sha;
+      record.contentTreeSha256 = localHash;
+      record.capabilities = hashMatch.security?.capabilities || [];
+      record.manual = false;
+      record.matchTier = "exact_hash";
+    } else {
+      // Tier 2: Verified GitHub origin (.git/config or manifest.repository) -> link for denylist & Adopt/Update
+      const originRepoId = await detectOriginRepoId(pluginDir, manifest);
+      const originMatch = originRepoId ? catalogLookup.byRepoId.get(originRepoId.toLowerCase()) : null;
+
+      if (originMatch) {
+        record.id = originMatch.id;
+        record.originRepoId = originMatch.id;
+        record.contentTreeSha256 = localHash;
+        record.matchTier = "repo_origin";
+      } else {
+        // Tier 3: Unverified plugin.json name match -> suggest opt-in linking only (prevents name squatting)
+        const localName = (manifest.name || entry.name).toLowerCase();
+        const candidates = catalogLookup.byPluginName.get(localName) || [];
+        if (candidates.length > 0) {
+          record.matchTier = "name_suggestion";
+          record.suggestedMatches = candidates
+            .slice()
+            .sort((a, b) => (b.stats?.stars || 0) - (a.stats?.stars || 0))
+            .slice(0, 3)
+            .map((c) => ({
+              id: c.id,
+              name: c.name,
+              author: c.author?.login || c.id.split("/")[0],
+              version: c.version,
+              stars: c.stats?.stars || 0,
+            }));
+        }
+      }
+    }
+  }
+
+  return record;
+}
+
 async function scanScopeDirectory(rootDir, scope, lockByPath, { enabled, catalogLookup }) {
-  const results = [];
   let entries;
   try {
     entries = await fs.readdir(rootDir, { withFileTypes: true });
   } catch {
-    return results;
+    return [];
   }
 
-  for (const entry of entries) {
-    // Skip hidden temp staging dirs (.slug.install.*.tmp) and backups
-    if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name.includes(".bak.")) {
-      continue;
-    }
-
-    const pluginDir = path.join(rootDir, entry.name);
-    const manifest = await readPluginManifest(pluginDir);
-    if (!manifest) continue;
-
-    const normalizedPath = path.resolve(pluginDir).toLowerCase();
-    const lockRecord = lockByPath.get(normalizedPath) || null;
-    if (
-      isSelfMarketplacePlugin({
-        id: lockRecord?.id || manifest.name || entry.name,
-        slug: entry.name,
-        name: manifest.name,
-      })
-    ) {
-      continue;
-    }
-    const surfaces = await inspectLocalSurfaces(pluginDir, manifest);
-
-    const record = {
-      id: lockRecord?.id || manifest.name || entry.name,
-      slug: entry.name,
-      name: manifest.name || entry.name,
-      scope,
-      installPath: pluginDir,
-      enabled,
-      version: lockRecord?.version || manifest.version || "local",
-      sha: lockRecord?.sha || null,
-      contentTreeSha256: lockRecord?.contentTreeSha256 || null,
-      capabilities: lockRecord?.capabilities || [],
-      installedAt: lockRecord?.installedAt || null,
-      manual: !lockRecord,
-      matchTier: lockRecord ? "managed" : "unmatched",
-      originRepoId: null,
-      suggestedMatches: [],
-      surfaces,
-    };
-
-    // 3-Tier Reconciliation for unmanaged manual installs against the signed catalog
-    if (!lockRecord && catalogLookup && catalogLookup.byRepoId.size > 0) {
-      const localHash = await computeContentTreeSha256(pluginDir, { excludeDotGit: true }).catch(() => null);
-      const hashMatch = localHash ? catalogLookup.byTreeHash.get(localHash) : null;
-
-      if (hashMatch) {
-        // Tier 1: Cryptographically identical to a verified registry release -> auto-link & track
-        record.id = hashMatch.id;
-        record.version = hashMatch.version;
-        record.sha = hashMatch.release.sha;
-        record.contentTreeSha256 = localHash;
-        record.capabilities = hashMatch.security?.capabilities || [];
-        record.manual = false;
-        record.matchTier = "exact_hash";
-      } else {
-        // Tier 2: Verified GitHub origin (.git/config or manifest.repository) -> link for denylist & Adopt/Update
-        const originRepoId = await detectOriginRepoId(pluginDir, manifest);
-        const originMatch = originRepoId ? catalogLookup.byRepoId.get(originRepoId.toLowerCase()) : null;
-
-        if (originMatch) {
-          record.id = originMatch.id;
-          record.originRepoId = originMatch.id;
-          record.contentTreeSha256 = localHash;
-          record.matchTier = "repo_origin";
-        } else {
-          // Tier 3: Unverified plugin.json name match -> suggest opt-in linking only (prevents name squatting)
-          const localName = (manifest.name || entry.name).toLowerCase();
-          const candidates = catalogLookup.byPluginName.get(localName) || [];
-          if (candidates.length > 0) {
-            record.matchTier = "name_suggestion";
-            record.suggestedMatches = candidates
-              .slice()
-              .sort((a, b) => (b.stats?.stars || 0) - (a.stats?.stars || 0))
-              .slice(0, 3)
-              .map((c) => ({
-                id: c.id,
-                name: c.name,
-                author: c.author?.login || c.id.split("/")[0],
-                version: c.version,
-                stars: c.stats?.stars || 0,
-              }));
-          }
-        }
-      }
-    }
-
-    results.push(record);
-  }
-  return results;
+  const records = await Promise.all(
+    entries.map((entry) =>
+      inspectScopeEntry(entry, rootDir, scope, lockByPath, { enabled, catalogLookup })
+    )
+  );
+  return records.filter(Boolean);
 }
 
 export async function scanInstalledPlugins({ store, workspaceRoot, catalogPlugins = [] }) {
@@ -334,28 +372,24 @@ export async function scanInstalledPlugins({ store, workspaceRoot, catalogPlugin
   );
   const catalogLookup = catalogPlugins.length > 0 ? buildCatalogLookup(catalogPlugins) : null;
 
-  const globalActive = await scanScopeDirectory(
-    getPluginsDir("global", null, { enabled: true }), "global", lockByPath, { enabled: true, catalogLookup }
-  );
-  const globalDisabled = await scanScopeDirectory(
-    getPluginsDir("global", null, { enabled: false }), "global", lockByPath, { enabled: false, catalogLookup }
-  );
-
-  let projectActive = [];
-  let projectDisabled = [];
-  if (workspaceRoot) {
-    try {
-      projectActive = await scanScopeDirectory(
-        getPluginsDir("project", workspaceRoot, { enabled: true }), "project", lockByPath, { enabled: true, catalogLookup }
-      );
-      projectDisabled = await scanScopeDirectory(
-        getPluginsDir("project", workspaceRoot, { enabled: false }), "project", lockByPath, { enabled: false, catalogLookup }
-      );
-    } catch {
-      projectActive = [];
-      projectDisabled = [];
-    }
-  }
+  const [globalActive, globalDisabled, projectActive, projectDisabled] = await Promise.all([
+    scanScopeDirectory(
+      getPluginsDir("global", null, { enabled: true }), "global", lockByPath, { enabled: true, catalogLookup }
+    ),
+    scanScopeDirectory(
+      getPluginsDir("global", null, { enabled: false }), "global", lockByPath, { enabled: false, catalogLookup }
+    ),
+    workspaceRoot
+      ? scanScopeDirectory(
+          getPluginsDir("project", workspaceRoot, { enabled: true }), "project", lockByPath, { enabled: true, catalogLookup }
+        ).catch(() => [])
+      : Promise.resolve([]),
+    workspaceRoot
+      ? scanScopeDirectory(
+          getPluginsDir("project", workspaceRoot, { enabled: false }), "project", lockByPath, { enabled: false, catalogLookup }
+        ).catch(() => [])
+      : Promise.resolve([]),
+  ]);
 
   return [...globalActive, ...globalDisabled, ...projectActive, ...projectDisabled];
 }

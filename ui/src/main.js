@@ -1,8 +1,8 @@
 import { createMarketplaceActions } from "./actions.js";
 import { createHostBridge } from "./bridge.js";
 import { renderDrawer } from "./drawer.js";
-import { getInstallsFor, state } from "./helpers.js";
-import { clampCardPillRows, populateProjectSelector, render } from "./render.js";
+import { getInstallsFor, PAGE_SIZE, state } from "./helpers.js";
+import { appendMoreCards, clampCardPillRows, populateProjectSelector, render } from "./render.js";
 
 // ---------------------------------------------------------------------------
 // Dual-Mode Host Bridge (Antigravity Sidecar / HTTP vs MCP App)
@@ -63,9 +63,20 @@ function bindEvents() {
     ["chk-show-hidden", "showHidden", "checked"],
   ];
 
+  let searchTimer = null;
   document.getElementById("search-input").addEventListener("input", (e) => {
-    state.query = e.target.value;
-    render();
+    const nextVal = e.target.value;
+    if (searchTimer) clearTimeout(searchTimer);
+    if (!nextVal) {
+      state.query = "";
+      render();
+      return;
+    }
+    searchTimer = setTimeout(() => {
+      searchTimer = null;
+      state.query = nextVal;
+      render();
+    }, 100);
   });
 
   for (const [elId, stateKey, prop] of selectBindings) {
@@ -163,6 +174,27 @@ function bindEvents() {
   });
 
   document.getElementById("btn-refresh").addEventListener("click", () => loadBootstrap(true));
+
+  const loadMoreBar = document.getElementById("load-more-bar");
+  if (loadMoreBar) {
+    loadMoreBar.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      if (btn.id === "btn-show-more") appendMoreCards(PAGE_SIZE);
+      else if (btn.id === "btn-show-all") appendMoreCards(Infinity);
+    });
+    if (typeof IntersectionObserver === "function") {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            appendMoreCards(PAGE_SIZE);
+          }
+        },
+        { rootMargin: "300px" }
+      );
+      observer.observe(loadMoreBar);
+    }
+  }
 
   for (const tabBtn of document.querySelectorAll(".mp-tabs .mp-tab")) {
     tabBtn.addEventListener("click", () => {

@@ -37,9 +37,11 @@ export class ToolValidationError extends Error {
 export const TOOL_SCHEMAS = {
   mp_get_bootstrap: {
     workspaceRoot: z.string().optional(),
+    forceRefresh: z.boolean().optional(),
   },
   mp_check_updates: {
     workspaceRoot: z.string().optional(),
+    ifRevalidating: z.boolean().optional(),
   },
   mp_get_plugin_detail: {
     id: z.string().min(3),
@@ -83,6 +85,29 @@ export const TOOL_SCHEMAS = {
 export const STRICT_TOOL_VALIDATORS = Object.fromEntries(
   Object.entries(TOOL_SCHEMAS).map(([name, shape]) => [name, z.object(shape).strict()])
 );
+
+function formatZodIssues(issues) {
+  return issues
+    .map((issue) => {
+      const loc = issue.path.length > 0 ? `${issue.path.join(".")}: ` : "";
+      return `${loc}${issue.message}`;
+    })
+    .join("; ");
+}
+
+export function validateToolArgs(name, rawArgs = {}) {
+  if (typeof name !== "string" || !name.trim() || !STRICT_TOOL_VALIDATORS[name]) {
+    throw new ToolValidationError(`Unknown marketplace tool: ${String(name)}`);
+  }
+  if (rawArgs !== undefined && (rawArgs === null || typeof rawArgs !== "object" || Array.isArray(rawArgs))) {
+    throw new ToolValidationError(`Arguments for "${name}" must be a JSON object.`);
+  }
+  const parsed = STRICT_TOOL_VALIDATORS[name].safeParse(rawArgs ?? {});
+  if (!parsed.success) {
+    throw new ToolValidationError(`Invalid arguments for "${name}": ${formatZodIssues(parsed.error.issues)}`);
+  }
+  return parsed.data;
+}
 
 export function summarizeStatus(index, denylist, installed) {
   const visiblePlugins = (index.plugins || []).filter((p) => !isSelfMarketplacePlugin(p));

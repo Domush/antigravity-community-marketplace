@@ -21,6 +21,8 @@ export {
   severityDescription,
 } from "./security-meta.js";
 
+export const PAGE_SIZE = 48;
+
 export const state = {
   catalog: { plugins: [], generatedAt: null },
   denylist: { blockedRepos: [], blockedShas: [] },
@@ -29,7 +31,7 @@ export const state = {
   pendingUpdates: [], // [{ id, slug, scope, version, stagedAt }]
   workspaceRoots: [],
   activeProjectRoot: "",
-  clientVersion: "1.1.1",
+  clientVersion: "1.1.2",
   selfUpdate: null,
   selfUpdateBusy: false,
   platform: "",
@@ -51,6 +53,7 @@ export const state = {
   npmOnly: false,
   showHidden: false,
   filtersOpen: false,
+  visibleCount: PAGE_SIZE,
 
   // Drawer state
   drawer: {

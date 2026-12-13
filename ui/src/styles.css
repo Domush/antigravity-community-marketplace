@@ -338,6 +338,8 @@ select:focus-visible {
   border-radius: var(--mp-radius-md);
   padding: 12px;
   transition: border-color 120ms ease;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 210px;
 }
 
 .mp-card:hover {

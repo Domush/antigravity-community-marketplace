@@ -44,7 +44,12 @@ export function hydratePluginEntry(pluginEntry, detail = null) {
  * Hydrate only the subset of catalog entries matching `targetIds` using
  * ETag-cached detail fetches.
  */
-export async function hydrateCatalogEntriesById(catalog, plugins = [], targetIds = new Set()) {
+export async function hydrateCatalogEntriesById(
+  catalog,
+  plugins = [],
+  targetIds = new Set(),
+  { force = false, staleWhileRevalidate = false } = {}
+) {
   if (!Array.isArray(plugins) || targetIds.size === 0 || typeof catalog?.getPluginDetail !== "function") {
     return plugins;
   }
@@ -58,7 +63,7 @@ export async function hydrateCatalogEntriesById(catalog, plugins = [], targetIds
         return;
       }
       try {
-        const detail = await catalog.getPluginDetail(p, { force: false });
+        const detail = await catalog.getPluginDetail(p, { force, staleWhileRevalidate });
         hydratedById.set(idKey, hydratePluginEntry(p, detail));
       } catch {
         hydratedById.set(idKey, hydratePluginEntry(p, null));
@@ -86,12 +91,20 @@ export async function resolveHydratedPluginEntry(catalog, pluginEntry) {
 /**
  * Hydrate catalog entries matching any locally installed plugin IDs.
  */
-export async function hydrateCatalogForInstalled(catalog, index, installed = []) {
+export async function hydrateCatalogForInstalled(
+  catalog,
+  index,
+  installed = [],
+  { force = false, staleWhileRevalidate = false } = {}
+) {
   const targetIds = new Set(
     (installed || [])
       .map((inst) => String(inst?.id || "").toLowerCase())
       .filter(Boolean)
   );
-  const hydratedPlugins = await hydrateCatalogEntriesById(catalog, index?.plugins || [], targetIds);
+  const hydratedPlugins = await hydrateCatalogEntriesById(catalog, index?.plugins || [], targetIds, {
+    force,
+    staleWhileRevalidate,
+  });
   return { ...index, plugins: hydratedPlugins };
 }

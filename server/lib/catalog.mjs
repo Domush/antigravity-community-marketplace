@@ -1,150 +1,26 @@
 import crypto from "node:crypto";
-import { readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import {
+  buildSigningTranscript,
+  computeKeyId,
+  DEFAULT_TRUSTED_PUBLIC_KEYS,
+  SignatureVerificationError,
+  USER_AGENT,
+  verifySignedArtifact,
+} from "./catalog-verify.mjs";
 
 const SOFT_TTL_MS = 5 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 15_000;
-const SIGNING_DOMAIN = "agy-registry-sig-v1";
 
-function loadUserAgent() {
-  const manifestUrl = new URL("../../plugin.json", import.meta.url);
-  let raw;
-  try {
-    raw = readFileSync(manifestUrl, "utf8");
-  } catch (err) {
-    throw new Error(`Failed to read plugin manifest at ${manifestUrl.href}: ${err.message}`);
-  }
-  let manifest;
-  try {
-    manifest = JSON.parse(raw);
-  } catch (err) {
-    throw new Error(`Failed to parse plugin manifest at ${manifestUrl.href}: ${err.message}`);
-  }
-  if (!manifest || typeof manifest.name !== "string" || !manifest.name.trim()) {
-    throw new Error(`Missing or invalid "name" in plugin manifest at ${manifestUrl.href}`);
-  }
-  if (typeof manifest.version !== "string" || !manifest.version.trim()) {
-    throw new Error(`Missing or invalid "version" in plugin manifest at ${manifestUrl.href}`);
-  }
-  return `${manifest.name.trim()}/${manifest.version.trim()}`;
-}
-
-export const USER_AGENT = loadUserAgent();
-
-/**
- * Pin one or more Ed25519 SPKI public keys keyed by 16-char hex SPKI SHA-256 fingerprint.
- * Keeping an old + new key in this map allows zero-downtime key rotation.
- */
-export const DEFAULT_TRUSTED_PUBLIC_KEYS = {
-  "39619f51b6d74dfa": `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAmuOzO8i/I8liWn2Vk1wY3PAWXciq/yQOaeiU4OfonTg=
------END PUBLIC KEY-----`,
+export {
+  buildSigningTranscript,
+  computeKeyId,
+  DEFAULT_TRUSTED_PUBLIC_KEYS,
+  SignatureVerificationError,
+  USER_AGENT,
+  verifySignedArtifact,
 };
-
-export class SignatureVerificationError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = "SignatureVerificationError";
-  }
-}
-
-export function computeKeyId(publicKey) {
-  const spkiDer = publicKey.export({ type: "spki", format: "der" });
-  return crypto.createHash("sha256").update(spkiDer).digest("hex").slice(0, 16);
-}
-
-export function buildSigningTranscript({ file, signedAt, rawBytes }) {
-  return Buffer.concat([
-    Buffer.from(`${SIGNING_DOMAIN}\0${file}\0${signedAt}\0`, "utf8"),
-    rawBytes,
-  ]);
-}
-
-/**
- * Pure verification helper (also directly unit-testable offline).
- * Throws SignatureVerificationError on any mismatch, unknown key, or rollback.
- */
-export function verifySignedArtifact({
-  fileName,
-  rawBytes,
-  sigEnvelope,
-  trustedKeysMap,
-  minSignedAtMs = 0,
-  minDocTimestampMs = 0,
-  docTimestampField = null,
-}) {
-  if (!sigEnvelope || typeof sigEnvelope !== "object") {
-    throw new SignatureVerificationError(`Missing or malformed signature envelope for ${fileName}.`);
-  }
-  if (sigEnvelope.schemaVersion !== 1 || sigEnvelope.alg !== "Ed25519") {
-    throw new SignatureVerificationError(
-      `Unsupported signature envelope format for ${fileName} (alg=${sigEnvelope.alg}).`
-    );
-  }
-  if (sigEnvelope.file !== fileName) {
-    throw new SignatureVerificationError(
-      `Cross-file replay detected: signature was issued for "${sigEnvelope.file}", not "${fileName}".`
-    );
-  }
-
-  const keyObj = trustedKeysMap.get(sigEnvelope.keyId);
-  if (!keyObj) {
-    throw new SignatureVerificationError(
-      `Untrusted signing keyId "${sigEnvelope.keyId}" for ${fileName}. Update the marketplace plugin if the registry rotated keys.`
-    );
-  }
-
-  const signedAtMs = Date.parse(sigEnvelope.signedAt);
-  if (Number.isNaN(signedAtMs)) {
-    throw new SignatureVerificationError(`Invalid signedAt timestamp in ${fileName}.sig.`);
-  }
-  if (minSignedAtMs > 0 && signedAtMs < minSignedAtMs) {
-    throw new SignatureVerificationError(
-      `Rollback attack detected for ${fileName}: signature timestamp (${sigEnvelope.signedAt}) is older than last verified copy.`
-    );
-  }
-
-  const actualSha256 = crypto.createHash("sha256").update(rawBytes).digest("hex");
-  if (sigEnvelope.sha256 !== actualSha256) {
-    throw new SignatureVerificationError(
-      `Digest mismatch for ${fileName}: expected ${sigEnvelope.sha256}, got ${actualSha256}.`
-    );
-  }
-
-  const sigBytes = Buffer.from(String(sigEnvelope.signature || ""), "base64");
-  const transcript = buildSigningTranscript({
-    file: fileName,
-    signedAt: sigEnvelope.signedAt,
-    rawBytes,
-  });
-  const ok = crypto.verify(null, transcript, keyObj, sigBytes);
-  if (!ok) {
-    throw new SignatureVerificationError(`Invalid Ed25519 signature for ${fileName}.`);
-  }
-
-  let parsed;
-  try {
-    parsed = JSON.parse(rawBytes.toString("utf8"));
-  } catch (err) {
-    throw new SignatureVerificationError(`Signed ${fileName} is not valid JSON: ${err.message}`);
-  }
-
-  let docTimestampMs = 0;
-  if (docTimestampField && parsed?.[docTimestampField]) {
-    docTimestampMs = Date.parse(parsed[docTimestampField]);
-    if (Number.isNaN(docTimestampMs)) {
-      throw new SignatureVerificationError(`Invalid ${docTimestampField} in ${fileName}.`);
-    }
-    if (minDocTimestampMs > 0 && docTimestampMs < minDocTimestampMs) {
-      throw new SignatureVerificationError(
-        `Rollback attack detected for ${fileName}: ${docTimestampField} (${parsed[docTimestampField]}) is older than last verified copy.`
-      );
-    }
-  }
-
-  return { parsed, signedAtMs, docTimestampMs };
-}
 
 export class RegistryCatalog {
   constructor(
@@ -170,6 +46,46 @@ export class RegistryCatalog {
     this.etagsPath = path.join(store.cacheDir, "etags.json");
     this.indexCachePath = path.join(store.cacheDir, "index-v2.json");
     this.denylistCachePath = path.join(store.cacheDir, "denylist.json");
+    this.inflight = new Map();
+    this.backgroundTasks = new Map();
+  }
+
+  hasPendingRevalidations() {
+    return this.backgroundTasks.size > 0;
+  }
+
+  async waitForRevalidations() {
+    if (this.backgroundTasks.size === 0) return { changed: false };
+    const results = await Promise.all([...this.backgroundTasks.values()]);
+    return { changed: results.some((r) => Boolean(r?.changed)) };
+  }
+
+  _dedupeInflight(key, fn) {
+    if (this.inflight.has(key)) return this.inflight.get(key);
+    const p = Promise.resolve()
+      .then(fn)
+      .finally(() => {
+        if (this.inflight.get(key) === p) this.inflight.delete(key);
+      });
+    this.inflight.set(key, p);
+    return p;
+  }
+
+  _scheduleBackground(key, fn) {
+    if (this.backgroundTasks.has(key)) return this.backgroundTasks.get(key);
+    const task = this._dedupeInflight(key, fn)
+      .then(
+        (res) => ({ changed: Boolean(res && !res.notModified && !res.fromCache) }),
+        (err) => {
+          console.error(`[catalog] Background revalidation failed for ${key}: ${err.message}`);
+          return { changed: false };
+        }
+      )
+      .finally(() => {
+        if (this.backgroundTasks.get(key) === task) this.backgroundTasks.delete(key);
+      });
+    this.backgroundTasks.set(key, task);
+    return task;
   }
 
   async loadMeta() {
@@ -233,7 +149,15 @@ export class RegistryCatalog {
   /**
    * Fetch and cryptographically verify index.json or denylist.json with ETag caching.
    */
-  async fetchSignedJson({ key, fileName, cachePath, docTimestampField, fallback, force = false }) {
+  async fetchSignedJson({
+    key,
+    fileName,
+    cachePath,
+    docTimestampField,
+    fallback,
+    force = false,
+    staleWhileRevalidate = false,
+  }) {
     if (this.requireSignatures && this.trustedKeysMap.size === 0) {
       throw new SignatureVerificationError(
         "No trusted Ed25519 public keys configured in catalog.mjs."
@@ -256,21 +180,58 @@ export class RegistryCatalog {
       return { data: cachedVerified, fromCache: true, notModified: false };
     }
 
+    const runNetwork = () =>
+      this._fetchSignedJsonNetwork({
+        key,
+        fileName,
+        cachePath,
+        docTimestampField,
+        fallback,
+        entry,
+        cachedVerified,
+      });
+
+    if (!force && staleWhileRevalidate && cachedVerified) {
+      this._scheduleBackground(key, runNetwork);
+      return { data: cachedVerified, fromCache: true, notModified: false, revalidating: true };
+    }
+
+    return this._dedupeInflight(key, runNetwork);
+  }
+
+  async _fetchSignedJsonNetwork({
+    key,
+    fileName,
+    cachePath,
+    docTimestampField,
+    fallback,
+    entry,
+    cachedVerified,
+  }) {
     const baseHeaders = { Accept: "application/json", "User-Agent": USER_AGENT };
     const reqHeaders = { ...baseHeaders };
-    if (entry.etag && cachedVerified) {
+    const hasEtag = Boolean(entry.etag && cachedVerified);
+    if (hasEtag) {
       reqHeaders["If-None-Match"] = entry.etag;
     }
 
     const dataUrl = `${this.baseUrl}/${fileName}`;
     const sigUrl = `${this.baseUrl}/${fileName}.sig`;
+    const sigHeaders = { ...baseHeaders, "Cache-Control": "no-cache" };
 
     // Retry once if CDN serves a momentarily out-of-sync JSON + .sig pair right after Pages deploy
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const headersForAttempt =
           attempt === 1 ? reqHeaders : { ...baseHeaders, "Cache-Control": "no-cache" };
-        const { res, buf } = await this.fetchBufferWithTimeout(dataUrl, headersForAttempt);
+        const fetchSigParallel = this.requireSignatures && (attempt === 2 || !hasEtag);
+
+        const [{ res, buf }, prefetchedSig] = await Promise.all([
+          this.fetchBufferWithTimeout(dataUrl, headersForAttempt),
+          fetchSigParallel
+            ? this.fetchBufferWithTimeout(sigUrl, sigHeaders).catch((err) => ({ error: err }))
+            : Promise.resolve(null),
+        ]);
 
         if (res.status === 304 && cachedVerified) {
           await this.saveMetaEntry(key, { fetchedAt: Date.now() });
@@ -290,10 +251,14 @@ export class RegistryCatalog {
           return { data: parsed, fromCache: false, notModified: false };
         }
 
-        const { res: sigRes, buf: sigBuf } = await this.fetchBufferWithTimeout(sigUrl, {
-          ...baseHeaders,
-          "Cache-Control": "no-cache",
-        });
+        let sigPair = prefetchedSig;
+        if (!sigPair) {
+          sigPair = await this.fetchBufferWithTimeout(sigUrl, sigHeaders);
+        } else if (sigPair.error) {
+          throw sigPair.error;
+        }
+
+        const { res: sigRes, buf: sigBuf } = sigPair;
         if (!sigRes.ok) {
           throw new SignatureVerificationError(
             `Missing detached signature ${fileName}.sig (HTTP ${sigRes.status}).`
@@ -350,24 +315,26 @@ export class RegistryCatalog {
     }
   }
 
-  async getIndex({ force = false } = {}) {
+  async getIndex({ force = false, staleWhileRevalidate = false } = {}) {
     const res = await this.fetchSignedJson({
       key: "index-v2",
       fileName: "index-v2.json",
       cachePath: this.indexCachePath,
       docTimestampField: "generatedAt",
       force,
+      staleWhileRevalidate,
     });
     return res.data;
   }
 
-  async getDenylist({ force = false } = {}) {
+  async getDenylist({ force = false, staleWhileRevalidate = false } = {}) {
     const res = await this.fetchSignedJson({
       key: "denylist",
       fileName: "denylist.json",
       cachePath: this.denylistCachePath,
       docTimestampField: "updatedAt",
       force,
+      staleWhileRevalidate,
     });
     return res.data;
   }
@@ -376,7 +343,7 @@ export class RegistryCatalog {
    * Detail shards remain ETag-cached; all install-critical fields (sha, tarballUrl,
    * contentTreeSha256, riskTier, capabilities) are already anchored in signed index.json.
    */
-  async getPluginDetail(pluginEntry, { force = false } = {}) {
+  async getPluginDetail(pluginEntry, { force = false, staleWhileRevalidate = false } = {}) {
     const detailPath = pluginEntry.detailPath || `plugins/${pluginEntry.id}.json`;
     if (
       detailPath.includes("..") ||
@@ -398,6 +365,19 @@ export class RegistryCatalog {
       return cached;
     }
 
+    const runNetwork = () =>
+      this._fetchPluginDetailNetwork(pluginEntry, { key, detailPath, cachePath, entry, cached });
+
+    if (!force && staleWhileRevalidate && cached) {
+      this._scheduleBackground(key, runNetwork);
+      return cached;
+    }
+
+    const res = await this._dedupeInflight(key, runNetwork);
+    return res.data;
+  }
+
+  async _fetchPluginDetailNetwork(pluginEntry, { key, detailPath, cachePath, entry, cached }) {
     const headers = { Accept: "application/json", "User-Agent": USER_AGENT };
     if (entry.etag && cached) headers["If-None-Match"] = entry.etag;
 
@@ -405,7 +385,7 @@ export class RegistryCatalog {
       const { res, buf } = await this.fetchBufferWithTimeout(`${this.baseUrl}/${detailPath}`, headers);
       if (res.status === 304 && cached) {
         await this.saveMetaEntry(key, { fetchedAt: Date.now() });
-        return cached;
+        return { data: cached, fromCache: true, notModified: true };
       }
       if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${detailPath}`);
 
@@ -422,10 +402,10 @@ export class RegistryCatalog {
       const data = JSON.parse(buf.toString("utf8"));
       await this.store.writeJsonAtomic(cachePath, data);
       await this.saveMetaEntry(key, { etag: res.headers.get("etag") || null, fetchedAt: Date.now() });
-      return data;
+      return { data, fromCache: false, notModified: false };
     } catch (err) {
       if (err instanceof SignatureVerificationError) throw err;
-      if (cached) return cached;
+      if (cached) return { data: cached, fromCache: true, notModified: true };
       throw err;
     }
   }

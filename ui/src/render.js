@@ -2,169 +2,63 @@ import { buildCardActionModel, renderSplitActionButton } from "./card-actions.js
 import {
   capDescription,
   capLabel,
+  classifyInstallStatus,
   esc,
   eyeIconSvg,
   getActiveFilterCount,
   getFilteredPlugins,
   getInstallsFor,
   getPendingUpdatesFor,
-  getRevokedInstalls,
-  getSelfUpdateInfo,
-  hasUpdateAvailable,
+  PAGE_SIZE,
   renderPluginIcon,
   riskDescription,
   scopeBadge,
   starIconSvg,
   state,
 } from "./helpers.js";
+import {
+  populateCategoryDropdown,
+  populateProjectSelector,
+  renderAlerts,
+} from "./render-header.js";
 
-export { buildCardActionModel };
-
-// ---------------------------------------------------------------------------
-// Header Controls, Alerts, and Cards
-// ---------------------------------------------------------------------------
-export function populateCategoryDropdown() {
-  const select = document.getElementById("filter-category");
-  const categories = new Set();
-  for (const p of state.catalog.plugins || []) {
-    for (const c of p.categories || []) categories.add(c);
-  }
-  const prev = state.category;
-  select.innerHTML = `<option value="all">All Categories</option>` +
-    [...categories]
-      .sort()
-      .map((c) => `<option value="${esc(c)}">${esc(c)}</option>`)
-      .join("");
-  select.value = categories.has(prev) ? prev : "all";
-  state.category = select.value;
-}
-
-export function populateProjectSelector() {
-  const select = document.getElementById("project-select");
-  const roots = [...new Set([...state.workspaceRoots, state.activeProjectRoot].filter(Boolean))];
-  if (roots.length === 0) {
-    select.innerHTML = `<option value="">None selected</option>`;
-    return;
-  }
-  select.innerHTML = roots
-    .map((r) => {
-      const label = r.split(/[\\/]/).filter(Boolean).slice(-2).join("/") || r;
-      return `<option value="${esc(r)}" title="${esc(r)}">${esc(label)}</option>`;
-    })
-    .join("");
-  select.value = state.activeProjectRoot;
-}
-
-export function renderAlerts() {
-  const el = document.getElementById("alerts");
-  const parts = [];
-
-  for (const { install, rule } of getRevokedInstalls()) {
-    parts.push(`
-      <div class="mp-alert mp-alert-danger">
-        <div>
-          <strong>Security Alert:</strong> Installed plugin <code>${esc(install.id)}</code> (${esc(install.scope)})
-          was revoked by the registry denylist: ${esc(rule.reason)}
-        </div>
-        <div class="mp-alert-actions">
-          <button type="button" class="mp-btn mp-btn-danger" data-revoke-uninstall="${esc(install.slug)}" data-scope="${esc(install.scope)}">
-            Uninstall Now
-          </button>
-        </div>
-      </div>
-    `);
-  }
-
-  const selfUpdate = getSelfUpdateInfo();
-  if (selfUpdate && (!state.dismissedSelfUpdate || selfUpdate.unsupported)) {
-    const installKind =
-      selfUpdate.isGitRepo && selfUpdate.isSymlink
-        ? "symlinked git repository"
-        : selfUpdate.isGitRepo
-          ? "git repository"
-          : selfUpdate.isSymlink
-            ? "symlink"
-            : null;
-    const devWarning =
-      selfUpdate.canSelfUpdate && installKind
-        ? `<div class="mp-alert-warning-note"><strong>Warning:</strong> Marketplace is currently installed as a ${esc(installKind)}. Updating will replace it with the downloaded release package.</div>`
-        : "";
-    const primaryAction = selfUpdate.canSelfUpdate
-      ? `<button type="button" class="mp-btn mp-btn-primary" data-self-update ${state.selfUpdateBusy ? "disabled" : ""}>${state.selfUpdateBusy ? "Staging Update..." : "Update Now"}</button>`
-      : `<button type="button" class="mp-btn mp-btn-primary" data-open-url="${esc(selfUpdate.releaseUrl)}">Get Update &nearr;</button>`;
-    parts.push(`
-      <div class="mp-alert ${selfUpdate.unsupported ? "mp-alert-danger" : "mp-alert-info"}">
-        <div>
-          <strong>Marketplace Update Available (v${esc(state.clientVersion)} &rarr; v${esc(selfUpdate.latestVersion)}):</strong>
-          ${esc(selfUpdate.notes || "A newer version of Community Plugin Marketplace is available.")}
-          ${devWarning}
-        </div>
-        <div class="mp-alert-actions">
-          ${primaryAction}
-          ${
-            selfUpdate.unsupported
-              ? ""
-              : `<button type="button" class="mp-btn" data-dismiss-self-update>Dismiss</button>`
-          }
-        </div>
-      </div>
-    `);
-  }
-
-  if ((state.pendingUpdates || []).length > 0) {
-    const listHtml = state.pendingUpdates
-      .map((u) => `<code>${esc(u.id)}</code> (v${esc(u.version)}, ${esc(u.scope)})`)
-      .join(", ");
-    parts.push(`
-      <div class="mp-alert mp-alert-warning">
-        <div>
-          <strong>Restart Antigravity App to finish update:</strong> ${listHtml}
-          ${state.pendingUpdates.length === 1 ? "is" : "are"} staged and will update automatically on restart.
-        </div>
-        <div class="mp-alert-actions">
-          <button type="button" class="mp-btn" data-cancel-pending title="Discard staged update files and cancel pending restart">Cancel Update</button>
-        </div>
-      </div>
-    `);
-  } else if (state.requiresReload) {
-    parts.push(`
-      <div class="mp-alert mp-alert-warning">
-        <div>
-          Plugin files updated on disk. Reload Antigravity App to activate added or removed MCP servers and hooks.
-        </div>
-        <button type="button" class="mp-btn" data-dismiss-reload>Dismiss</button>
-      </div>
-    `);
-  }
-
-  if (state.errorMessage) {
-    parts.push(`
-      <div class="mp-alert mp-alert-danger">
-        <div>${esc(state.errorMessage)}</div>
-        <button type="button" class="mp-btn" data-dismiss-error>Dismiss</button>
-      </div>
-    `);
-  }
-
-  el.innerHTML = parts.join("");
-}
+export {
+  buildCardActionModel,
+  populateCategoryDropdown,
+  populateProjectSelector,
+  renderAlerts,
+};
 
 const MAX_CARD_PILLS = 6;
 
 /**
  * Clamp each card's `.mp-pill-row` to at most 2 wrapped rows so extra pills
  * never spill onto a 3rd row or get half-clipped.
+ * Uses strictly separated DOM read and write passes to avoid layout thrashing.
  */
-export function clampCardPillRows(rootEl) {
-  if (!rootEl?.querySelectorAll) return;
-  for (const row of rootEl.querySelectorAll(".mp-card .mp-pill-row")) {
-    const items = [...row.children];
+export function clampCardPillRows(rootEl, rows = null) {
+  const targetRows = Array.isArray(rows)
+    ? rows
+    : rootEl?.querySelectorAll
+      ? [...rootEl.querySelectorAll(".mp-card .mp-pill-row")]
+      : [];
+  if (targetRows.length === 0) return;
+
+  const rowItems = targetRows.map((row) => [...row.children]);
+
+  // Pass 1 (Write): unhide only previously clamped pills before measuring
+  for (const items of rowItems) {
     for (const item of items) {
       if (item.dataset?.rowClamped === "1") {
         item.hidden = false;
         delete item.dataset.rowClamped;
       }
     }
+  }
+
+  // Pass 2 (Read): measure offsetTop across all rows without mutating DOM
+  const toHide = [];
+  for (const items of rowItems) {
     const rowTops = [];
     for (const item of items) {
       if (item.hidden) continue;
@@ -173,29 +67,62 @@ export function clampCardPillRows(rootEl) {
         rowTops.push(top);
       }
       if (rowTops.length > 2) {
-        item.hidden = true;
-        item.dataset.rowClamped = "1";
+        toHide.push(item);
       }
     }
   }
+
+  // Pass 3 (Write): hide overflow pills in a single batch
+  for (const item of toHide) {
+    item.hidden = true;
+    item.dataset.rowClamped = "1";
+  }
 }
 
-export function renderCard(p) {
-  const favSet = new Set(state.prefs.favorites || []);
-  const hiddenSet = new Set(state.prefs.hidden || []);
+export function buildRenderContext() {
+  const installsById = new Map();
+  for (const inst of state.installed || []) {
+    const key = String(inst.id || "").toLowerCase();
+    if (!key) continue;
+    const list = installsById.get(key);
+    if (list) list.push(inst);
+    else installsById.set(key, [inst]);
+  }
+  const pendingById = new Map();
+  for (const pu of state.pendingUpdates || []) {
+    const key = String(pu.id || "").toLowerCase();
+    if (!key) continue;
+    const list = pendingById.get(key);
+    if (list) list.push(pu);
+    else pendingById.set(key, [pu]);
+  }
+  return {
+    favSet: new Set(state.prefs.favorites || []),
+    hiddenSet: new Set(state.prefs.hidden || []),
+    installsById,
+    pendingById,
+    activeAuthor: typeof state.author === "string" ? state.author.trim().toLowerCase() : "",
+  };
+}
+
+export function renderCard(p, ctx = null) {
+  const favSet = ctx ? ctx.favSet : new Set(state.prefs.favorites || []);
+  const hiddenSet = ctx ? ctx.hiddenSet : new Set(state.prefs.hidden || []);
   const isFav = favSet.has(p.id);
   const isHidden = hiddenSet.has(p.id);
 
-  const installs = getInstallsFor(p.id);
+  const idKey = String(p.id || "").toLowerCase();
+  const installs = ctx ? ctx.installsById.get(idKey) || [] : getInstallsFor(p.id);
+  const pendingUpdates = ctx ? ctx.pendingById.get(idKey) || [] : getPendingUpdatesFor(p.id);
   const isBusy = state.busyIds.has(p.id);
   const { globalInst, projectInst, mainAction, menuItems } = buildCardActionModel(
     p,
     installs,
-    isBusy
+    isBusy,
+    pendingUpdates
   );
 
   const riskTier = p.security?.riskTier || "unverified";
-  const pendingUpdates = getPendingUpdatesFor(p.id);
   const prefixCount =
     1 +
     (p.surface?.hasSidebarUi ? 1 : 0) +
@@ -206,7 +133,11 @@ export function renderCard(p) {
   const topCaps = (p.security?.capabilities || []).slice(0, Math.max(0, MAX_CARD_PILLS - prefixCount));
   const summaryText = p.summary || "No description provided.";
   const authorLogin = typeof p?.author?.login === "string" ? p.author.login.trim() : "";
-  const activeAuthor = typeof state.author === "string" ? state.author.trim().toLowerCase() : "";
+  const activeAuthor = ctx
+    ? ctx.activeAuthor
+    : typeof state.author === "string"
+      ? state.author.trim().toLowerCase()
+      : "";
   const isAuthorFiltered = Boolean(
     activeAuthor && authorLogin && activeAuthor === authorLogin.toLowerCase()
   );
@@ -344,12 +275,88 @@ export function updateFilterControls() {
   }
 }
 
+let lastFilterSignature = "";
+let lastFilteredPlugins = [];
+
+function getFilterSignature() {
+  return [
+    state.tab,
+    state.query,
+    state.author,
+    state.category,
+    state.surface,
+    state.maxRisk,
+    state.sort,
+    state.noCredsOnly ? 1 : 0,
+    state.npmOnly ? 1 : 0,
+    state.showHidden ? 1 : 0,
+  ].join("|");
+}
+
+function countPluginsWithUpdates(plugins, installsById) {
+  if (installsById.size === 0) return 0;
+  let count = 0;
+  for (const p of plugins) {
+    const key = String(p?.id || "").toLowerCase();
+    const installs = installsById.get(key);
+    if (installs && installs.some((inst) => classifyInstallStatus(inst, p).hasUpdate)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function updateLoadMoreBar(renderedCount, totalCount) {
+  const bar = document.getElementById("load-more-bar");
+  if (!bar) return;
+  if (renderedCount >= totalCount) {
+    bar.hidden = true;
+    bar.innerHTML = "";
+    return;
+  }
+  const remaining = totalCount - renderedCount;
+  const nextStep = Math.min(PAGE_SIZE, remaining);
+  bar.hidden = false;
+  bar.innerHTML = `
+    <span class="mp-muted">Showing ${renderedCount} of ${totalCount} plugins</span>
+    <div class="mp-btn-group">
+      <button type="button" id="btn-show-more" class="mp-btn">Show ${nextStep} more</button>
+      <button type="button" id="btn-show-all" class="mp-btn">Show all (${remaining} remaining)</button>
+    </div>
+  `;
+}
+
+export function appendMoreCards(count = PAGE_SIZE) {
+  const grid = document.getElementById("plugin-grid");
+  if (!grid || lastFilteredPlugins.length === 0) return;
+
+  const prevCount = Math.min(state.visibleCount || PAGE_SIZE, lastFilteredPlugins.length);
+  if (prevCount >= lastFilteredPlugins.length) return;
+
+  const nextCount = count === Infinity
+    ? lastFilteredPlugins.length
+    : Math.min(lastFilteredPlugins.length, prevCount + count);
+  state.visibleCount = nextCount;
+
+  const ctx = buildRenderContext();
+  const chunk = lastFilteredPlugins.slice(prevCount, nextCount);
+  grid.insertAdjacentHTML("beforeend", chunk.map((p) => renderCard(p, ctx)).join(""));
+
+  const addedRows = [...grid.children]
+    .slice(prevCount)
+    .map((card) => card.querySelector(".mp-pill-row"))
+    .filter(Boolean);
+  clampCardPillRows(grid, addedRows);
+  updateLoadMoreBar(nextCount, lastFilteredPlugins.length);
+}
+
 export function render() {
   renderAlerts();
   updateFilterControls();
 
+  const ctx = buildRenderContext();
   const plugins = state.catalog.plugins || [];
-  const updateCount = plugins.filter(hasUpdateAvailable).length;
+  const updateCount = countPluginsWithUpdates(plugins, ctx.installsById);
   const installedCount = state.installed.length;
   const favCount = (state.prefs.favorites || []).length;
 
@@ -367,12 +374,23 @@ export function render() {
     btn.setAttribute("aria-selected", String(active));
   }
 
+  const sig = getFilterSignature();
+  if (sig !== lastFilterSignature) {
+    lastFilterSignature = sig;
+    state.visibleCount = PAGE_SIZE;
+  }
+
   const filtered = getFilteredPlugins();
+  lastFilteredPlugins = filtered;
   const grid = document.getElementById("plugin-grid");
   if (filtered.length === 0) {
     grid.innerHTML = `<div class="mp-empty">No plugins match the current filters.</div>`;
+    updateLoadMoreBar(0, 0);
   } else {
-    grid.innerHTML = filtered.map(renderCard).join("");
+    const visibleCount = Math.min(filtered.length, state.visibleCount || PAGE_SIZE);
+    const visible = filtered.slice(0, visibleCount);
+    grid.innerHTML = visible.map((p) => renderCard(p, ctx)).join("");
     clampCardPillRows(grid);
+    updateLoadMoreBar(visibleCount, filtered.length);
   }
 }

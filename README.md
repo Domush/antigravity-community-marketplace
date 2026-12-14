@@ -23,7 +23,7 @@
 * **Automatic Runtime Dependency Setup:** Automatically installs declared Node.js runtime dependencies cleanly during plugin installations, updates, and marketplace self-updates.
 * **Non-Destructive Enable / Disable:** Pause any installed plugin without deleting its files or local settings; disabled plugins move to a sibling `plugins-disabled/` folder and stop triggering collision warnings.
 * **Manual Plugin Detection & Adoption:** Automatically recognizes plugins you installed manually via exact tree hash or `.git/config` origin so you can track updates and denylist alerts, with opt-in adoption for name-only matches.
-* **Search, Filters & Organization:** Sort by **Recommended** balanced ranking, stars, recent updates, lowest risk, or name; filter by category, surface (`Sidebar UI`, `Prompt/Rules Only`, `Local MCP`, `Shell Hooks`), maximum risk tier, credential requirements, and **On npm** availability; favorite or hide plugins across sessions; and inspect up to six capability badges cleanly fitted to two rows per card.
+* **Search, Filters & Organization:** Sort by **Recommended** balanced ranking, stars, recent updates, lowest risk, or name; filter by category, surface (`Sidebar UI`, `Prompt/Rules Only`, `Local MCP`, `Shell Hooks`), maximum risk tier, credential requirements, and **On npm** availability; favorite or hide plugins across sessions; and scan cards at a glance with risk tiers, non-zero high and medium security flag counts, critical threat indicators, verified npm status, credential requirements, and install-scope badges cleanly fitted to two rows per card.
 
 ---
 

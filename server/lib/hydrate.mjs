@@ -14,6 +14,8 @@ export function hydratePluginEntry(pluginEntry, detail = null) {
   const release = detail?.release || pluginEntry.release;
   const capabilities =
     detail?.securityReport?.capabilities || pluginEntry.security?.capabilities || [];
+  const findingCounts =
+    detail?.securityReport?.findingCounts || pluginEntry.security?.findingCounts;
 
   return {
     ...pluginEntry,
@@ -35,6 +37,7 @@ export function hydratePluginEntry(pluginEntry, detail = null) {
     security: {
       ...(pluginEntry.security || {}),
       ...(detail?.securityReport?.riskTier ? { riskTier: detail.securityReport.riskTier } : {}),
+      ...(findingCounts ? { findingCounts } : {}),
       capabilities,
     },
   };

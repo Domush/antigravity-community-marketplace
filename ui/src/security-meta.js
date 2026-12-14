@@ -23,6 +23,7 @@ export const CAPABILITY_LABELS = {
   network_external_mcp: "Remote External MCP",
   network_outbound: "Outbound Network Calls",
   fs_write_workspace: "Writes Workspace Files",
+  cli_installer_fs: "CLI Installer Setup",
   fs_read_workspace: "Reads Workspace Files",
   fs_outside_workspace: "Reads Outside Workspace",
   contains_minified: "Minified / Obfuscated Code",
@@ -43,12 +44,36 @@ export const CAPABILITY_DESCRIPTIONS = {
   network_external_mcp: "Appears because mcp_config.json connects to a remote HTTP/SSE MCP server hosted outside your machine.",
   network_outbound: "Appears because plugin code performs outbound HTTP, fetch, or socket network requests.",
   fs_write_workspace: "Appears because plugin code or instructions write or modify files inside your project workspace.",
+  cli_installer_fs: "Installs, updates, or removes plugin files via a standalone CLI utility (not runtime MCP/hook code).",
   fs_read_workspace: "Appears because plugin code reads files inside your project workspace.",
   fs_outside_workspace: "Appears because plugin code reads or accesses paths outside the active project workspace.",
   contains_minified: "Appears because the repository contains minified or heavily obfuscated code that cannot be cleanly audited.",
   prompt_mentions_shell: "Appears because skill or agent instructions tell the AI assistant to execute shell or terminal commands.",
   prompt_rules_only: "Appears because the plugin provides only Markdown prompts, skills, or rules with no executable scripts or servers.",
 };
+
+export const CRITICAL_CARD_CAPABILITIES = new Set([
+  "credential_access",
+  "prompt_injection_suspect",
+  "runs_shell_hooks",
+  "unpinned_remote_runtime",
+  "dynamic_code_exec",
+]);
+
+/**
+ * Filter and deduplicate capabilities to critically high-risk threat pills for card display.
+ */
+export function selectCriticalCardCapabilities(capabilities = [], maxCount = 6) {
+  if (!Array.isArray(capabilities) || maxCount <= 0) return [];
+  const unique = [];
+  for (const c of capabilities) {
+    if (CRITICAL_CARD_CAPABILITIES.has(c) && !unique.includes(c)) {
+      unique.push(c);
+      if (unique.length >= maxCount) break;
+    }
+  }
+  return unique;
+}
 
 export const ELEVATED_CAPABILITIES = new Set([
   "runs_shell_hooks",

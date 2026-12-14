@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-community-marketplace` will be documented in this file.
 
+## [1.1.3] - 2026-12-13
+
+### Improved
+- **Clearer Card Security Signals:** Displays clickable non-zero high and medium security flag counts alongside risk badges, critical threat indicators, verified npm badges, credential badges, and install-scope status directly on plugin cards for faster security evaluation.
+
 ## [1.1.2] - 2026-12-13
 
 ### Improved

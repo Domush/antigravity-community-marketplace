@@ -12,12 +12,14 @@ export {
   CAPABILITY_LABELS,
   capDescription,
   capLabel,
+  CRITICAL_CARD_CAPABILITIES,
   ELEVATED_CAPABILITIES,
   formatFindingSnippet,
   inferFindingCapability,
   RISK_DESCRIPTIONS,
   RISK_ORDER,
   riskDescription,
+  selectCriticalCardCapabilities,
   severityDescription,
 } from "./security-meta.js";
 
@@ -31,7 +33,7 @@ export const state = {
   pendingUpdates: [], // [{ id, slug, scope, version, stagedAt }]
   workspaceRoots: [],
   activeProjectRoot: "",
-  clientVersion: "1.1.2",
+  clientVersion: "1.1.3",
   selfUpdate: null,
   selfUpdateBusy: false,
   platform: "",

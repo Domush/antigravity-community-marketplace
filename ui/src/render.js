@@ -13,6 +13,7 @@ import {
   renderPluginIcon,
   riskDescription,
   scopeBadge,
+  selectCriticalCardCapabilities,
   starIconSvg,
   state,
 } from "./helpers.js";
@@ -30,6 +31,62 @@ export {
 };
 
 const MAX_CARD_PILLS = 6;
+
+function toNonNegInt(val) {
+  return Number.isInteger(val) && val > 0 ? val : 0;
+}
+
+function renderAuditDrawerBadge(pluginId, cssClass, title, text) {
+  return `<button type="button" class="${esc(cssClass)}" data-open-drawer="${esc(pluginId)}" data-drawer-tab="audit" title="${esc(title)}">${esc(text)}</button>`;
+}
+
+function renderFlagCountBadges(findingCounts, pluginId) {
+  const critCount = toNonNegInt(findingCounts?.critical);
+  const highOnlyCount = toNonNegInt(findingCounts?.high);
+  const highTotal = critCount + highOnlyCount;
+  const medCount = toNonNegInt(findingCounts?.medium);
+  const badges = [];
+
+  if (highTotal > 0) {
+    const highTitle =
+      critCount > 0 && highOnlyCount > 0
+        ? `${critCount} critical and ${highOnlyCount} high-severity security flags. Click to inspect audit.`
+        : critCount > 0
+          ? `${critCount} critical-severity security ${critCount === 1 ? "flag" : "flags"}. Click to inspect audit.`
+          : `${highOnlyCount} high-severity security ${highOnlyCount === 1 ? "flag" : "flags"}. Click to inspect audit.`;
+    badges.push(renderAuditDrawerBadge(pluginId, "mp-badge mp-risk-high mp-badge-flag-count", highTitle, `${highTotal} High`));
+  }
+
+  if (medCount > 0) {
+    badges.push(
+      renderAuditDrawerBadge(
+        pluginId,
+        "mp-badge mp-risk-elevated mp-badge-flag-count",
+        `${medCount} medium-severity security ${medCount === 1 ? "flag" : "flags"}. Click to inspect audit.`,
+        `${medCount} Med`
+      )
+    );
+  }
+
+  return badges;
+}
+
+function renderPackageAndCredBadges(p) {
+  const badges = [];
+  const npmPkg = typeof p?.npm?.pkg === "string" ? p.npm.pkg.trim() : "";
+  if (npmPkg) {
+    const downloads = Number.isFinite(p?.npm?.weeklyDownloads) ? p.npm.weeklyDownloads : 0;
+    badges.push(
+      `<span class="mp-badge mp-badge-npm" title="${esc(`Published on npm: ${npmPkg} (${downloads} weekly downloads)`)}">npm</span>`
+    );
+  }
+  if (p?.requiresCredentials) {
+    badges.push(
+      `<span class="mp-badge mp-risk-elevated" title="Requires external API keys or OAuth login credentials">API Key / OAuth</span>`
+    );
+  }
+  return badges;
+}
 
 /**
  * Clamp each card's `.mp-pill-row` to at most 2 wrapped rows so extra pills
@@ -123,14 +180,35 @@ export function renderCard(p, ctx = null) {
   );
 
   const riskTier = p.security?.riskTier || "unverified";
-  const prefixCount =
-    1 +
-    (p.surface?.hasSidebarUi ? 1 : 0) +
-    (p.requiresCredentials ? 1 : 0) +
-    (globalInst ? 1 : 0) +
-    (projectInst ? 1 : 0) +
-    pendingUpdates.length;
-  const topCaps = (p.security?.capabilities || []).slice(0, Math.max(0, MAX_CARD_PILLS - prefixCount));
+  const riskBadgeEl = p.isManualOnly
+    ? `<span class="mp-badge mp-risk-${esc(riskTier)}" title="${esc(riskDescription(riskTier))}">Risk: ${esc(riskTier)}</span>`
+    : renderAuditDrawerBadge(
+        p.id,
+        `mp-badge mp-risk-${riskTier}`,
+        riskDescription(riskTier),
+        `Risk: ${riskTier}`
+      );
+  const flagBadges = renderFlagCountBadges(p.security?.findingCounts, p.id);
+  const statusBadges = [
+    scopeBadge(globalInst, "Global", p),
+    scopeBadge(projectInst, "Project", p),
+    ...pendingUpdates.map(
+      (pu) =>
+        `<span class="mp-badge mp-risk-elevated" title="Verified v${esc(pu.version)} is staged in ${esc(pu.scope)} scope and will finish installing when Antigravity restarts">Pending Restart: v${esc(pu.version)} (${esc(pu.scope)})</span>`
+    ),
+  ].filter(Boolean);
+  const criticalCapBadges = selectCriticalCardCapabilities(
+    p.security?.capabilities,
+    Math.max(0, MAX_CARD_PILLS - 1 - flagBadges.length)
+  ).map((c) => `<span class="mp-badge mp-risk-high" title="${esc(capDescription(c))}">${esc(capLabel(c))}</span>`);
+  const extraMetaBadges = renderPackageAndCredBadges(p);
+  const cardPills = [
+    riskBadgeEl,
+    ...flagBadges,
+    ...criticalCapBadges,
+    ...statusBadges,
+    ...extraMetaBadges,
+  ].slice(0, MAX_CARD_PILLS);
   const summaryText = p.summary || "No description provided.";
   const authorLogin = typeof p?.author?.login === "string" ? p.author.login.trim() : "";
   const activeAuthor = ctx
@@ -214,18 +292,7 @@ export function renderCard(p, ctx = null) {
       <p class="mp-summary">${esc(summaryText)}</p>
 
       <div class="mp-pill-row">
-        <span class="mp-badge mp-risk-${esc(riskTier)}" title="${esc(riskDescription(riskTier))}">Risk: ${esc(riskTier)}</span>
-        ${p.surface?.hasSidebarUi ? `<span class="mp-badge" title="Includes an interactive MCP App sidebar panel inside Antigravity">Sidebar UI</span>` : ""}
-        ${p.requiresCredentials ? `<span class="mp-badge mp-risk-elevated" title="Requires external API keys or OAuth login credentials">API Key / OAuth</span>` : ""}
-        ${scopeBadge(globalInst, "Global", p)}
-        ${scopeBadge(projectInst, "Project", p)}
-        ${pendingUpdates
-          .map(
-            (pu) =>
-              `<span class="mp-badge mp-risk-elevated" title="Verified v${esc(pu.version)} is staged in ${esc(pu.scope)} scope and will finish installing when Antigravity restarts">Pending Restart: v${esc(pu.version)} (${esc(pu.scope)})</span>`
-          )
-          .join("")}
-        ${topCaps.map((c) => `<span class="mp-badge" title="${esc(capDescription(c))}">${esc(capLabel(c))}</span>`).join("")}
+        ${cardPills.join("")}
       </div>
       ${suggestionBanner}
 

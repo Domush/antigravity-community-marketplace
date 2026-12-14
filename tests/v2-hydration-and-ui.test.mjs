@@ -114,6 +114,7 @@ describe("v2 slim index hydration, weighted default ranking, npm filter, and 6-p
           securityReport: {
             riskTier: "low",
             capabilities: ["prompt_rules_only"],
+            findingCounts: { critical: 0, high: 1, medium: 2, low: 0 },
             findings: [],
           },
         };
@@ -121,6 +122,7 @@ describe("v2 slim index hydration, weighted default ranking, npm filter, and 6-p
         const hydrated = hydratePluginEntry(slimIndex.plugins[0], detailDoc);
         assert.equal(hydrated.repoUrl, "https://github.com/acme/slim-tool");
         assert.equal(hydrated.release.sha, "a".repeat(40));
+        assert.deepEqual(hydrated.security.findingCounts, { critical: 0, high: 1, medium: 2, low: 0 });
 
         const service = createMarketplaceService({
           catalog: {
@@ -213,12 +215,14 @@ describe("v2 slim index hydration, weighted default ranking, npm filter, and 6-p
             npm: { pkg: "@acme/fresh", weeklyDownloads: 750 },
             score: 82.4,
             security: {
-              riskTier: "elevated",
+              riskTier: "high",
+              findingCounts: { critical: 1, high: 2, medium: 4, low: 1 },
               capabilities: [
                 "mcp_local_exec",
                 "network_outbound",
                 "fs_write_workspace",
                 "process_spawn",
+                "credential_access",
                 "dynamic_code_exec",
               ],
             },
@@ -239,7 +243,35 @@ describe("v2 slim index hydration, weighted default ranking, npm filter, and 6-p
 
       const cardHtml = renderCard(state.catalog.plugins[1]);
       const badgeMatches = cardHtml.match(/class="mp-badge(?:\s|")/g) || [];
+      // Risk + 3 High + 4 Med + 2 critical threat pills + npm (capped at 6 total)
       assert.equal(badgeMatches.length, 6);
+      assert.match(cardHtml, />Risk: high</);
+      assert.match(cardHtml, />3 High</);
+      assert.match(cardHtml, />4 Med</);
+      assert.match(cardHtml, /Accesses Credential Paths/);
+      assert.match(cardHtml, /Dynamic Code Execution/);
+      assert.match(cardHtml, />npm</);
+      assert.doesNotMatch(
+        cardHtml,
+        /Sidebar UI|Local Executable|Outbound Network Calls|Writes Workspace Files|Spawns OS Processes/
+      );
+
+      // Clean plugin with npm & API Key omits 0-count flag pills and non-critical capability pills
+      const cleanNpmCard = renderCard({
+        ...state.catalog.plugins[0],
+        requiresCredentials: true,
+        npm: { pkg: "@acme/clean", weeklyDownloads: 50 },
+        security: {
+          riskTier: "low",
+          findingCounts: { critical: 0, high: 0, medium: 0, low: 1 },
+          capabilities: ["prompt_rules_only"],
+        },
+      });
+      assert.match(cleanNpmCard, />Risk: low</);
+      assert.match(cleanNpmCard, />npm</);
+      assert.match(cleanNpmCard, />API Key \/ OAuth</);
+      assert.doesNotMatch(cleanNpmCard, />\s*\d+\s+(?:High|Med)<|Prompt \/ Rules Only/);
+
       assert.match(cardHtml, /<p class="mp-summary">Published on npm<\/p>/);
       assert.doesNotMatch(cardHtml, /mp-desc-toggle|Read more/);
       assert.match(

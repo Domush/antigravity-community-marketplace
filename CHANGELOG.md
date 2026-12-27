@@ -2,6 +2,15 @@
 
 All notable changes to `antigravity-community-marketplace` will be documented in this file.
 
+## [1.1.4] - 2026-12-27
+
+### Added
+- **Everything Antigravity YouTube Branding:** Highlights the companion **@EverythingAntigravity** YouTube channel across the sidebar header and a compact scrollable channel callout for 60-second plugin reviews, Antigravity 2.0 news, and how-to guides.
+- **Official Plugin Frame & Ribbon:** Displays a flush cyan top ribbon (**Official @EverythingAntigravity plugin**) and subtle framed card border on official plugins from `@EverythingAntigravity`.
+
+### Improved
+- **Tracking Indicator Alignment:** Surfaces third-party analytics and telemetry tracking indicators clearly on plugin cards and inside security audit summaries.
+
 ## [1.1.3] - 2026-12-13
 
 ### Improved

@@ -18,6 +18,15 @@
           <div class="mp-title-group">
             <img class="mp-brand-icon" src="../icon.svg" alt="" width="28" height="28" />
             <div class="mp-title-text">
+              <button
+                type="button"
+                class="mp-product-pill"
+                data-open-url="https://www.youtube.com/@EverythingAntigravity"
+                title="Visit the Everything Antigravity YouTube channel"
+              >
+                <img src="./assets/everything-antigravity-logo.png" alt="Everything Antigravity" width="16" height="16" />
+                <span>A product of <strong>Everything Antigravity</strong></span>
+              </button>
               <h1 class="mp-brand-title">Community Plugins</h1>
               <span id="catalog-meta" class="mp-muted mp-meta">Loading catalog...</span>
             </div>
@@ -42,6 +51,17 @@
               <button id="btn-save-project" type="button" class="mp-btn mp-btn-primary" title="Apply custom project workspace path">Apply</button>
               <button id="btn-cancel-project" type="button" class="mp-btn" title="Cancel editing project path">Cancel</button>
             </div>
+            <button
+              type="button"
+              class="mp-btn mp-btn-youtube"
+              data-open-url="https://www.youtube.com/@EverythingAntigravity"
+              title="Watch 60-second plugin reviews, Antigravity 2.0 news, and how-tos on YouTube"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z" />
+              </svg>
+              <span>YouTube</span>
+            </button>
             <button id="btn-refresh" type="button" class="mp-btn mp-btn-secondary" title="Sync the signed catalog and check installed plugins for updates">
               Check Updates
             </button>
@@ -143,6 +163,34 @@
           </div>
         </div>
       </header>
+
+      <!-- Non-Sticky YouTube Channel Callout -->
+      <section id="channel-callout" class="mp-channel-callout" aria-label="Everything Antigravity YouTube channel">
+        <div class="mp-channel-callout-copy">
+          <img
+            class="mp-channel-callout-logo"
+            src="./assets/everything-antigravity-logo.png"
+            alt="Everything Antigravity logo"
+            width="34"
+            height="34"
+          />
+          <div class="mp-channel-callout-text">
+            <strong>Watch @EverythingAntigravity on YouTube</strong>
+            <span class="mp-muted">60-second plugin reviews, Antigravity 2.0 news, and how-to guides.</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="mp-btn mp-btn-youtube-cta"
+          data-open-url="https://www.youtube.com/@EverythingAntigravity"
+          title="Open @EverythingAntigravity on YouTube"
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+            <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z" />
+          </svg>
+          <span>Check Out the Channel &nearr;</span>
+        </button>
+      </section>
 
       <!-- Responsive Plugin Card Grid -->
       <main id="plugin-grid" class="mp-grid" aria-live="polite"></main>

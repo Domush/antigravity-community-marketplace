@@ -6,6 +6,19 @@ import { ELEVATED_CAPABILITIES, RISK_ORDER } from "./security-meta.js";
 // Configuration, Display Labels, Application State & Pure Helpers
 // ---------------------------------------------------------------------------
 export const REGISTRY_ISSUE_REPO = "https://github.com/Domush/antigravity-plugin-registry";
+export const EVERYTHING_ANTIGRAVITY_YOUTUBE_URL = "https://www.youtube.com/@EverythingAntigravity";
+export const OFFICIAL_OWNER = "Domush";
+
+/**
+ * Return true when a catalog plugin belongs to the official @EverythingAntigravity maintainer.
+ */
+export function isEverythingAntigravityPlugin(plugin) {
+  if (!plugin || typeof plugin !== "object" || plugin.isManualOnly) return false;
+  const idOwner = typeof plugin.id === "string" ? plugin.id.split("/")[0] : "";
+  const authorLogin = typeof plugin.author?.login === "string" ? plugin.author.login.trim() : "";
+  const target = OFFICIAL_OWNER.toLowerCase();
+  return idOwner.toLowerCase() === target || authorLogin.toLowerCase() === target;
+}
 
 export {
   CAPABILITY_DESCRIPTIONS,
@@ -33,7 +46,7 @@ export const state = {
   pendingUpdates: [], // [{ id, slug, scope, version, stagedAt }]
   workspaceRoots: [],
   activeProjectRoot: "",
-  clientVersion: "1.1.3",
+  clientVersion: "1.1.4",
   selfUpdate: null,
   selfUpdateBusy: false,
   platform: "",

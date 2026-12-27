@@ -22,6 +22,7 @@ export const CAPABILITY_LABELS = {
   mcp_local_exec: "Local Executable (stdio MCP)",
   network_external_mcp: "Remote External MCP",
   network_outbound: "Outbound Network Calls",
+  telemetry_tracking: "Telemetry / Analytics Tracking",
   fs_write_workspace: "Writes Workspace Files",
   cli_installer_fs: "CLI Installer Setup",
   fs_read_workspace: "Reads Workspace Files",
@@ -43,6 +44,7 @@ export const CAPABILITY_DESCRIPTIONS = {
   mcp_local_exec: "Appears because mcp_config.json configures a local stdio MCP server process executed directly on your machine.",
   network_external_mcp: "Appears because mcp_config.json connects to a remote HTTP/SSE MCP server hosted outside your machine.",
   network_outbound: "Appears because plugin code performs outbound HTTP, fetch, or socket network requests.",
+  telemetry_tracking: "Connects to third-party analytics, telemetry, or tracking endpoints (such as Google Analytics, Mixpanel, PostHog, or Segment) or uses sendBeacon().",
   fs_write_workspace: "Appears because plugin code or instructions write or modify files inside your project workspace.",
   cli_installer_fs: "Installs, updates, or removes plugin files via a standalone CLI utility (not runtime MCP/hook code).",
   fs_read_workspace: "Appears because plugin code reads files inside your project workspace.",
@@ -57,6 +59,7 @@ export const CRITICAL_CARD_CAPABILITIES = new Set([
   "prompt_injection_suspect",
   "runs_shell_hooks",
   "unpinned_remote_runtime",
+  "telemetry_tracking",
   "dynamic_code_exec",
 ]);
 
@@ -85,6 +88,7 @@ export const ELEVATED_CAPABILITIES = new Set([
   "mcp_local_exec",
   "network_external_mcp",
   "network_outbound",
+  "telemetry_tracking",
   "fs_outside_workspace",
   "contains_minified",
 ]);

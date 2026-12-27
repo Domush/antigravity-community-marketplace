@@ -11,9 +11,11 @@ import { computeContentTreeSha256 } from "../server/lib/installer.mjs";
 import { createMarketplaceService } from "../server/lib/service.mjs";
 import { PluginStore } from "../server/lib/store.mjs";
 import {
+  capLabel,
   getActiveFilterCount,
   getFilteredPlugins,
   getPluginIconUrl,
+  isEverythingAntigravityPlugin,
   state,
 } from "../ui/src/helpers.js";
 import { clampCardPillRows, renderCard } from "../ui/src/render.js";
@@ -297,5 +299,58 @@ describe("v2 slim index hydration, weighted default ranking, npm filter, and 6-p
     } finally {
       Object.assign(state, prev);
     }
+  });
+
+  it("renders official @EverythingAntigravity frame/ribbon, telemetry label, and YouTube branding", async () => {
+    assert.equal(isEverythingAntigravityPlugin({ id: "Domush/antigravity-plugin-context-mode" }), true);
+    assert.equal(isEverythingAntigravityPlugin({ id: "other/tool", author: { login: "domush" } }), true);
+    assert.equal(isEverythingAntigravityPlugin({ id: "Domush/manual", isManualOnly: true }), false);
+    assert.equal(isEverythingAntigravityPlugin({ id: "other/tool", author: { login: "other" } }), false);
+    assert.equal(capLabel("telemetry_tracking"), "Telemetry / Analytics Tracking");
+
+    const officialCard = renderCard({
+      id: "Domush/antigravity-plugin-context-mode",
+      name: "Context Mode",
+      summary: "Context window protection.",
+      author: { login: "Domush" },
+      version: "2.2.2",
+      surface: { hasSidebarUi: false, components: ["mcp_stdio"] },
+      categories: [],
+      tags: [],
+      requiresCredentials: false,
+      stats: { stars: 244, pushedAt: "2026-12-25T00:00:00Z" },
+      security: {
+        riskTier: "elevated",
+        capabilities: ["telemetry_tracking"],
+        findingCounts: { critical: 0, high: 1, medium: 0, low: 0 },
+      },
+    });
+    assert.match(officialCard, /class="mp-card mp-card-official"/);
+    assert.match(officialCard, /class="mp-card-official-bar"/);
+    assert.match(officialCard, />Official @EverythingAntigravity plugin</);
+    assert.match(officialCard, /Telemetry \/ Analytics Tracking/);
+
+    const nonOfficialCard = renderCard({
+      id: "acme/plain-tool",
+      name: "Plain Tool",
+      summary: "Regular plugin.",
+      author: { login: "acme" },
+      version: "1.0.0",
+      surface: { hasSidebarUi: false, components: ["skills"] },
+      categories: [],
+      tags: [],
+      requiresCredentials: false,
+      stats: { stars: 5, pushedAt: "2026-12-20T00:00:00Z" },
+      security: { riskTier: "low", capabilities: ["prompt_rules_only"] },
+    });
+    assert.doesNotMatch(nonOfficialCard, /mp-card-official/);
+    assert.doesNotMatch(nonOfficialCard, /Official @EverythingAntigravity plugin/);
+
+    const htmlPath = path.resolve(import.meta.dirname, "../ui/marketplace.html");
+    const html = await fs.readFile(htmlPath, "utf8");
+    assert.match(html, /https:\/\/www\.youtube\.com\/@EverythingAntigravity/);
+    assert.match(html, /A product of <strong>Everything Antigravity<\/strong>/);
+    assert.match(html, /id="channel-callout"/);
+    assert.match(html, /everything-antigravity-logo\.png/);
   });
 });

@@ -9,6 +9,7 @@ import {
   getFilteredPlugins,
   getInstallsFor,
   getPendingUpdatesFor,
+  isEverythingAntigravityPlugin,
   PAGE_SIZE,
   renderPluginIcon,
   riskDescription,
@@ -275,8 +276,17 @@ export function renderCard(p, ctx = null) {
           </div>
         </div>`;
 
+  const isOfficialAuthor = isEverythingAntigravityPlugin(p);
+  const officialBarHtml = isOfficialAuthor
+    ? `<div class="mp-card-official-bar"><span class="mp-badge mp-badge-official" title="Official plugin maintained by @EverythingAntigravity">Official @EverythingAntigravity plugin</span></div>`
+    : "";
+  const cardClasses = ["mp-card"];
+  if (isHidden) cardClasses.push("is-hidden-item");
+  if (isOfficialAuthor) cardClasses.push("mp-card-official");
+
   return `
-    <article class="mp-card ${isHidden ? "is-hidden-item" : ""}">
+    <article class="${cardClasses.join(" ")}">
+      ${officialBarHtml}
       <div class="mp-card-head">
         ${titleHtml}
         <div class="mp-card-quick">

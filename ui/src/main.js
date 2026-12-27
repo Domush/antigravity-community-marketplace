@@ -115,6 +115,16 @@ function bindEvents() {
     render();
   });
 
+  for (const container of [
+    document.querySelector(".mp-header"),
+    document.getElementById("channel-callout"),
+  ]) {
+    container?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-open-url]");
+      if (btn?.dataset.openUrl) openExternal(btn.dataset.openUrl);
+    });
+  }
+
   let resizeRaf = 0;
   window.addEventListener("resize", () => {
     if (resizeRaf) cancelAnimationFrame(resizeRaf);

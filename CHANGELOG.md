@@ -2,6 +2,12 @@
 
 All notable changes to `antigravity-community-marketplace` will be documented in this file.
 
+## [1.1.5] - 2026-12-28
+
+### Improved
+- **Unclipped Card Action Menus:** Displays plugin card action dropdown menus cleanly over neighboring cards so every install, disable, and uninstall option remains fully visible and accessible.
+- **Registry-Matched Recommended Ranking:** Computes **Recommended** plugin ordering live using the same balanced scoring as the public web registry—factoring in stars, maintenance recency, verified npm popularity, release completeness, and security posture—so your sidebar matches the website order.
+
 ## [1.1.4] - 2026-12-27
 
 ### Added

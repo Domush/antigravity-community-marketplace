@@ -277,12 +277,14 @@ export function renderCard(p, ctx = null) {
         </div>`;
 
   const isOfficialAuthor = isEverythingAntigravityPlugin(p);
+  const isMenuOpen = state.openActionMenuId === p.id && menuItems.length > 0;
   const officialBarHtml = isOfficialAuthor
     ? `<div class="mp-card-official-bar"><span class="mp-badge mp-badge-official" title="Official plugin maintained by @EverythingAntigravity">Official @EverythingAntigravity plugin</span></div>`
     : "";
   const cardClasses = ["mp-card"];
   if (isHidden) cardClasses.push("is-hidden-item");
   if (isOfficialAuthor) cardClasses.push("mp-card-official");
+  if (isMenuOpen) cardClasses.push("has-open-menu");
 
   return `
     <article class="${cardClasses.join(" ")}">

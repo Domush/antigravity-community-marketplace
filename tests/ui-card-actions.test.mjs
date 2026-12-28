@@ -60,6 +60,7 @@ describe("UI card split action button, prominent Details, and header icons", () 
       state.openActionMenuId = "acme/tool";
 
       const html = renderCard(makePlugin());
+      assert.match(html, /class="mp-card has-open-menu"/);
       assert.match(html, /class="mp-split-btn mp-split-btn-disable is-open"/);
       assert.match(
         html,
@@ -102,6 +103,7 @@ describe("UI card split action button, prominent Details, and header icons", () 
       state.openActionMenuId = null;
 
       const html = renderCard(makePlugin());
+      assert.doesNotMatch(html, /has-open-menu/);
       assert.doesNotMatch(html, /mp-split-btn-disable/);
       assert.match(
         html,

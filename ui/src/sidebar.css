@@ -219,6 +219,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Lift content-visibility paint containment so open split menus are not clipped
+ * and stack above sibling cards while staying beneath header (10) and drawer (40/50). */
+.mp-card.has-open-menu {
+  content-visibility: visible;
+  position: relative;
+  z-index: 8;
+}
+
 .mp-alert {
   flex-wrap: wrap;
 }

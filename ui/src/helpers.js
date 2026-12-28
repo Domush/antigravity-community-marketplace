@@ -1,5 +1,6 @@
 import { isSelfMarketplacePlugin } from "../../server/lib/self-filter.mjs";
 import { compareSemver, parseSemver } from "../../server/lib/semver.mjs";
+import { sortPluginsRecommended } from "./ranking.js";
 import { ELEVATED_CAPABILITIES, RISK_ORDER } from "./security-meta.js";
 
 // ---------------------------------------------------------------------------
@@ -46,7 +47,7 @@ export const state = {
   pendingUpdates: [], // [{ id, slug, scope, version, stagedAt }]
   workspaceRoots: [],
   activeProjectRoot: "",
-  clientVersion: "1.1.4",
+  clientVersion: "1.1.5",
   selfUpdate: null,
   selfUpdateBusy: false,
   platform: "",
@@ -458,16 +459,11 @@ export function getFilteredPlugins() {
     return true;
   });
 
+  if (!state.sort || state.sort === "default") {
+    return sortPluginsRecommended(items);
+  }
+
   items.sort((a, b) => {
-    if (!state.sort || state.sort === "default") {
-      const scoreA = typeof a.score === "number" ? a.score : 0;
-      const scoreB = typeof b.score === "number" ? b.score : 0;
-      return (
-        scoreB - scoreA ||
-        (b.stats?.stars || 0) - (a.stats?.stars || 0) ||
-        a.name.localeCompare(b.name)
-      );
-    }
     if (state.sort === "stars") return (b.stats?.stars || 0) - (a.stats?.stars || 0);
     if (state.sort === "updated") {
       return Date.parse(b.stats?.pushedAt || 0) - Date.parse(a.stats?.pushedAt || 0);

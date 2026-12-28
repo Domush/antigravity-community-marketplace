@@ -18,6 +18,7 @@ import {
   isEverythingAntigravityPlugin,
   state,
 } from "../ui/src/helpers.js";
+import { computeDefaultScore, sortPluginsRecommended } from "../ui/src/ranking.js";
 import { clampCardPillRows, renderCard } from "../ui/src/render.js";
 
 async function withTempDir(fn) {
@@ -233,7 +234,37 @@ describe("v2 slim index hydration, weighted default ranking, npm filter, and 6-p
       };
 
       const defaultList = getFilteredPlugins();
-      assert.deepEqual(defaultList.map((p) => p.id), ["acme/fresh-npm", "acme/old-popular"]);
+      // Live M1_exp_s45 scoring overrides stale pre-computed score fields:
+      // low-risk popular plugin ranks above high-risk plugin with critical findings.
+      assert.deepEqual(defaultList.map((p) => p.id), ["acme/old-popular", "acme/fresh-npm"]);
+
+      const nowMs = Date.parse("2026-12-28T12:00:00Z");
+      const staleLegacy = {
+        id: "acme/stale-legacy",
+        name: "Stale Legacy",
+        stats: { stars: 5, pushedAt: "2026-12-26T00:00:00Z" },
+        score: 99.9,
+        security: { riskTier: "elevated", capabilities: [] },
+      };
+      const cleanTagged = {
+        id: "acme/clean-tagged",
+        name: "Clean Tagged",
+        hasRelease: true,
+        iconUrl: "https://example.com/icon.png",
+        stats: { stars: 5, pushedAt: "2026-12-26T00:00:00Z" },
+        score: 1.0,
+        security: {
+          riskTier: "low",
+          capabilities: [],
+          findingCounts: { critical: 0, high: 0, medium: 0, low: 0 },
+        },
+      };
+      assert.ok(computeDefaultScore(cleanTagged, { nowMs }) > computeDefaultScore(staleLegacy, { nowMs }));
+      assert.deepEqual(
+        sortPluginsRecommended([staleLegacy, cleanTagged], { nowMs }).map((p) => p.id),
+        ["acme/clean-tagged", "acme/stale-legacy"]
+      );
+      assert.equal(computeDefaultScore(null), 0);
 
       state.npmOnly = true;
       assert.equal(getActiveFilterCount(), 1);
@@ -241,7 +272,7 @@ describe("v2 slim index hydration, weighted default ranking, npm filter, and 6-p
 
       state.npmOnly = false;
       state.author = "ACME";
-      assert.deepEqual(getFilteredPlugins().map((p) => p.id), ["acme/fresh-npm", "acme/old-popular"]);
+      assert.deepEqual(getFilteredPlugins().map((p) => p.id), ["acme/old-popular", "acme/fresh-npm"]);
 
       const cardHtml = renderCard(state.catalog.plugins[1]);
       const badgeMatches = cardHtml.match(/class="mp-badge(?:\s|")/g) || [];

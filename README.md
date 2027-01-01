@@ -1,19 +1,19 @@
 # Antigravity Community Plugin Marketplace
 
-> **Browse, security-audit, install, and update community-made Google Antigravity App plugins directly from the Antigravity sidebar—backed by a public, Ed25519-signed registry from [Everything Antigravity (@EverythingAntigravity)](https://www.youtube.com/@EverythingAntigravity).**
+> **Search, security-audit, install, and update over 1,000 community-made Google Antigravity plugins directly from the Antigravity sidebar.**
+
+*Backed by a public, Ed25519-signed registry from [Everything Antigravity (@EverythingAntigravity)](https://www.youtube.com/@EverythingAntigravity).*
 
 [![npm version](https://img.shields.io/npm/v/antigravity-community-marketplace.svg)](https://www.npmjs.com/package/antigravity-community-marketplace)
 [![Public Registry](https://img.shields.io/badge/Registry-domush.github.io-10b981?style=flat&logo=github)](https://domush.github.io/antigravity-plugin-registry/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Antigravity App Compatible](https://img.shields.io/badge/Antigravity%20App-Native%20Plugin-6366f1.svg)]()
 
-🌐 **Web Preview:** Explore the catalog before installing: **[Browse the Community Plugin Marketplace online &rarr;](https://domush.github.io/antigravity-plugin-registry/)** to search over 600 plugins, inspect security audit summaries, and discover what’s available right in your browser.
-
-> **Disclaimer:** This is an independent community project and is not affiliated with or endorsed by Google. Always review audit findings before installing elevated or high-risk plugins.
+🌐 **[Browse the Community Plugin Marketplace online](https://domush.github.io/antigravity-plugin-registry/)**
 
 ---
 
-<img width="1070" height="812" alt="image_c1e33fcb1f0e073e" src="https://github.com/user-attachments/assets/43f6dd11-dc96-4c6d-b4ef-f24872b70e5e" />
+<img width="989" height="954" alt="image_688f857158e08c11" src="https://github.com/user-attachments/assets/de75fa20-ff18-4e95-9831-f46866cc6cc2" />
 
 ---
 
@@ -105,6 +105,8 @@ npx antigravity-community-marketplace uninstall --workspace
 * **Missing runtime warning in Pre-Flight:** Install the flagged binary (e.g., `uv` or `python3`), ensure it is on your system `PATH`, and restart the Antigravity App so the local MCP server picks up the updated environment.
 
 ---
+
+> **Disclaimer:** This is an independent community project and is not affiliated with or endorsed by Google. Always review audit findings before installing elevated or high-risk plugins.
 
 ## Submitting or Reporting a Plugin
 
